@@ -6,6 +6,8 @@ const form = document.getElementById("olympiadForm");
 const message = document.getElementById("adminMessage");
 
 let data = [];
+let currentUser = null;
+const allowed = permission => currentUser?.permissions.includes(permission);
 
 function esc(v) {
   return String(v ?? "").replace(/[&<>"']/g, c => ({
@@ -52,9 +54,14 @@ async function init() {
     }
 
     document.getElementById("userGreeting").textContent =
-      `Usuário: ${me.user.name} • Função: ${me.user.role}`;
+      `${me.user.name}, ${me.user.role === "admin" ? "administrador" : "membro"}`;
+
+    currentUser = me.user;
+    // Backend antigo não envia permissões
+    currentUser.permissions ??= currentUser.role === "admin" ? ["olympiads", "olympiads_delete", "documents"] : [];
 
     await load();
+    setupAccess(currentUser);
 
   } catch (e) {
     message.textContent = e.message;
@@ -112,17 +119,9 @@ function renderTable() {
       </td>
 
       <td>
-        <button
-          class="admin-action"
-          data-edit="${o.id}">
-          Editar
-        </button>
+        ${allowed("olympiads") ? `<button class="admin-action" data-edit="${o.id}">Editar</button>` : ""}
 
-        <button
-          class="admin-action delete"
-          data-delete="${o.id}">
-          Excluir
-        </button>
+        ${allowed("olympiads_delete") ? `<button class="admin-action delete" data-delete="${o.id}">Excluir</button>` : ""}
       </td>
     </tr>
   `).join("");

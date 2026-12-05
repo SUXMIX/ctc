@@ -19,7 +19,7 @@ function corsHeaders(request, env) {
 
   const headers = {
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-Bootstrap-Secret",
+    "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Allow-Credentials": "true",
     "Vary": "Origin",
   };
@@ -393,23 +393,6 @@ function isValidEmail(email) {
   );
 }
 
-function requireEditor(user) {
-  return (
-    user &&
-    (
-      user.role === "editor" ||
-      user.role === "admin"
-    )
-  );
-}
-
-function requireAdmin(user) {
-  return (
-    user &&
-    user.role === "admin"
-  );
-}
-
 // ============================================================
 // HEALTH CHECK
 // ============================================================
@@ -479,6 +462,12 @@ async function handleLogin(
     );
   }
 
+  const ip = request.headers.get("CF-Connecting-IP") || "local";
+
+  if (!(await registerLoginAttempt(env, email, ip))) {
+    return response(request, env, { error: "Muitas tentativas. Aguarde 15 minutos." }, 429);
+  }
+
   const user =
     await env.DB.prepare(
       `
@@ -525,6 +514,8 @@ async function handleLogin(
       401
     );
   }
+
+  await clearLoginAttempts(env, email, ip);
 
   // Remove sessões antigas.
   await env.DB.prepare(
@@ -594,7 +585,7 @@ async function handleMe(
     env,
     {
       authenticated: true,
-      user,
+      user: { ...user, permissions: await getPermissions(env, user) },
     }
   );
 }
@@ -623,326 +614,6 @@ async function handleLogout(
       "Set-Cookie":
         createExpiredSessionCookie(),
     }
-  );
-}
-
-// ============================================================
-// RESET TEMPORÁRIO DA SENHA DO ADMINISTRADOR
-// ============================================================
-
-async function handleResetAdminPassword(
-  request,
-  env
-) {
-  const secret =
-    request.headers.get(
-      "X-Bootstrap-Secret"
-    );
-
-  if (
-    !secret ||
-    !env.ADMIN_BOOTSTRAP_SECRET ||
-    secret !==
-      env.ADMIN_BOOTSTRAP_SECRET
-  ) {
-    return response(
-      request,
-      env,
-      {
-        error: "Não autorizado.",
-      },
-      401
-    );
-  }
-
-  const body =
-    await readJson(request);
-
-  if (!body) {
-    return response(
-      request,
-      env,
-      {
-        error: "JSON inválido.",
-      },
-      400
-    );
-  }
-
-  const email =
-    typeof body.email === "string"
-      ? body.email
-          .trim()
-          .toLowerCase()
-      : "";
-
-  const newPassword =
-    typeof body.password === "string"
-      ? body.password
-      : "";
-
-  if (!isValidEmail(email)) {
-    return response(
-      request,
-      env,
-      {
-        error: "Email inválido.",
-      },
-      400
-    );
-  }
-
-  if (newPassword.length < 12) {
-    return response(
-      request,
-      env,
-      {
-        error:
-          "A senha deve possuir pelo menos 12 caracteres.",
-      },
-      400
-    );
-  }
-
-  const user =
-    await env.DB.prepare(
-      `
-      SELECT
-        id,
-        name,
-        email,
-        role
-      FROM users
-      WHERE LOWER(email) = ?
-        AND role = 'admin'
-      LIMIT 1
-      `
-    )
-      .bind(email)
-      .first();
-
-  if (!user) {
-    return response(
-      request,
-      env,
-      {
-        error:
-          "Administrador não encontrado.",
-      },
-      404
-    );
-  }
-
-  const passwordHash =
-    await createPasswordHash(
-      newPassword
-    );
-
-  await env.DB.prepare(
-    `
-    UPDATE users
-    SET password_hash = ?
-    WHERE id = ?
-    `
-  )
-    .bind(
-      passwordHash,
-      user.id
-    )
-    .run();
-
-  // Invalida todas as sessões existentes.
-  await env.DB.prepare(
-    `
-    DELETE FROM sessions
-    WHERE user_id = ?
-    `
-  )
-    .bind(user.id)
-    .run();
-
-  return response(
-    request,
-    env,
-    {
-      ok: true,
-      message:
-        "Senha do administrador redefinida.",
-    }
-  );
-}
-
-// ============================================================
-// BOOTSTRAP DO PRIMEIRO ADMINISTRADOR
-// ============================================================
-
-async function handleBootstrapAdmin(
-  request,
-  env
-) {
-  const secret =
-    request.headers.get(
-      "X-Bootstrap-Secret"
-    );
-
-  if (
-    !secret ||
-    !env.ADMIN_BOOTSTRAP_SECRET ||
-    secret !==
-      env.ADMIN_BOOTSTRAP_SECRET
-  ) {
-    return response(
-      request,
-      env,
-      {
-        error: "Não autorizado.",
-      },
-      401
-    );
-  }
-
-  const existingAdmin =
-    await env.DB.prepare(
-      `
-      SELECT id
-      FROM users
-      WHERE role = 'admin'
-      LIMIT 1
-      `
-    ).first();
-
-  if (existingAdmin) {
-    return response(
-      request,
-      env,
-      {
-        error:
-          "O administrador inicial já foi criado.",
-      },
-      409
-    );
-  }
-
-  const body =
-    await readJson(request);
-
-  if (!body) {
-    return response(
-      request,
-      env,
-      {
-        error: "JSON inválido.",
-      },
-      400
-    );
-  }
-
-  const name =
-    typeof body.name === "string"
-      ? body.name.trim()
-      : "";
-
-  const email =
-    typeof body.email === "string"
-      ? body.email
-          .trim()
-          .toLowerCase()
-      : "";
-
-  const password =
-    typeof body.password === "string"
-      ? body.password
-      : "";
-
-  if (
-    !name ||
-    !isValidEmail(email)
-  ) {
-    return response(
-      request,
-      env,
-      {
-        error:
-          "Nome ou email inválidos.",
-      },
-      400
-    );
-  }
-
-  if (password.length < 12) {
-    return response(
-      request,
-      env,
-      {
-        error:
-          "A senha deve possuir pelo menos 12 caracteres.",
-      },
-      400
-    );
-  }
-
-  const existingUser =
-    await env.DB.prepare(
-      `
-      SELECT id
-      FROM users
-      WHERE LOWER(email) = ?
-      LIMIT 1
-      `
-    )
-      .bind(email)
-      .first();
-
-  if (existingUser) {
-    return response(
-      request,
-      env,
-      {
-        error:
-          "Já existe um usuário com esse email.",
-      },
-      409
-    );
-  }
-
-  const passwordHash =
-    await createPasswordHash(
-      password
-    );
-
-  const result =
-    await env.DB.prepare(
-      `
-      INSERT INTO users (
-        name,
-        email,
-        password_hash,
-        role
-      )
-      VALUES (?, ?, ?, 'admin')
-      `
-    )
-      .bind(
-        name,
-        email,
-        passwordHash
-      )
-      .run();
-
-  return response(
-    request,
-    env,
-    {
-      ok: true,
-      user: {
-        id:
-          result.meta.last_row_id,
-        name,
-        email,
-        role: "admin",
-      },
-    },
-    201
   );
 }
 
@@ -1064,7 +735,7 @@ async function handleCreateOlympiad(
       env
     );
 
-  if (!requireEditor(user)) {
+  if (!(await can(env, user, "olympiads"))) {
     return response(
       request,
       env,
@@ -1222,7 +893,7 @@ async function handleUpdateOlympiad(
       env
     );
 
-  if (!requireEditor(user)) {
+  if (!(await can(env, user, "olympiads"))) {
     return response(
       request,
       env,
@@ -1402,13 +1073,13 @@ async function handleDeleteOlympiad(
       env
     );
 
-  if (!requireAdmin(user)) {
+  if (!(await can(env, user, "olympiads_delete"))) {
     return response(
       request,
       env,
       {
         error:
-          "Apenas administradores podem excluir.",
+          "Você não tem permissão para excluir.",
       },
       403
     );
@@ -1472,6 +1143,264 @@ async function cleanupExpiredSessions(
 }
 
 // ============================================================
+// ACESSOS, MATERIAIS E LIMITE DE LOGIN
+// ============================================================
+
+// Permissões, usuários, materiais e limite de tentativas de login.
+
+const PERMISSIONS = ["olympiads", "olympiads_delete", "documents"];
+const CATEGORIES = ["regimento", "processo", "estudo"];
+const CHUNK = 900000; // o D1 limita o tamanho de cada linha
+const MAX_FILE = 5 * 1024 * 1024;
+const TYPES = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  zip: "application/zip",
+};
+
+let schemaReady = false;
+
+// Cria as tabelas novas na primeira requisição (não altera as existentes).
+async function ensureSchema(env) {
+  if (schemaReady) return;
+  await env.DB.batch([
+    `CREATE TABLE IF NOT EXISTS user_permissions (
+      user_id INTEGER NOT NULL, permission TEXT NOT NULL,
+      PRIMARY KEY (user_id, permission))`,
+    `CREATE TABLE IF NOT EXISTS documents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL, title TEXT NOT NULL,
+      description TEXT, url TEXT, file_name TEXT, mime TEXT, size INTEGER,
+      created_by INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+    `CREATE TABLE IF NOT EXISTS document_chunks (
+      document_id INTEGER NOT NULL, idx INTEGER NOT NULL, data BLOB NOT NULL,
+      PRIMARY KEY (document_id, idx))`,
+    `CREATE TABLE IF NOT EXISTS login_attempts (
+      email TEXT NOT NULL, ip TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+  ].map((sql) => env.DB.prepare(sql)));
+  schemaReady = true;
+}
+
+async function getPermissions(env, user) {
+  if (!user) return [];
+  if (user.role === "admin") return [...PERMISSIONS];
+  const { results } = await env.DB.prepare(
+    "SELECT permission FROM user_permissions WHERE user_id = ?"
+  ).bind(user.id).all();
+  return results.map((row) => row.permission);
+}
+
+async function can(env, user, permission) {
+  return (await getPermissions(env, user)).includes(permission);
+}
+
+// ---------------- limite de tentativas de login ----------------
+
+const WINDOW = 15 * 60;
+
+async function registerLoginAttempt(env, email, ip) {
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB.prepare("DELETE FROM login_attempts WHERE created_at < ?").bind(now - WINDOW).run();
+  await env.DB.prepare("INSERT INTO login_attempts (email, ip, created_at) VALUES (?, ?, ?)")
+    .bind(email, ip, now).run();
+  const row = await env.DB.prepare(
+    `SELECT SUM(email = ?1 AND ip = ?2) AS pair, SUM(ip = ?2) AS address
+     FROM login_attempts WHERE ip = ?2`
+  ).bind(email, ip).first();
+  return row.pair <= 5 && row.address <= 20;
+}
+
+async function clearLoginAttempts(env, email, ip) {
+  await env.DB.prepare("DELETE FROM login_attempts WHERE email = ? AND ip = ?").bind(email, ip).run();
+}
+
+// ---------------- usuários (somente administrador) ----------------
+
+function cleanPermissions(list) {
+  return Array.isArray(list) ? PERMISSIONS.filter((p) => list.includes(p)) : [];
+}
+
+function permissionStatements(env, userId, permissions) {
+  return [
+    env.DB.prepare("DELETE FROM user_permissions WHERE user_id = ?").bind(userId),
+    ...permissions.map((p) =>
+      env.DB.prepare("INSERT INTO user_permissions (user_id, permission) VALUES (?, ?)").bind(userId, p)),
+  ];
+}
+
+async function handleUsers(request, env, id, tools) {
+  const { user, reply, readJson, isValidEmail, createPasswordHash } = tools;
+  if (!user) return reply({ error: "Faça login para continuar." }, 401);
+  if (user.role !== "admin") return reply({ error: "Apenas o administrador gerencia acessos." }, 403);
+
+  if (request.method === "GET" && !id) {
+    const { results } = await env.DB.prepare(
+      "SELECT id, name, email, role FROM users ORDER BY name"
+    ).all();
+    for (const row of results) row.permissions = await getPermissions(env, row);
+    return reply({ users: results });
+  }
+
+  if (request.method === "POST" && !id) {
+    const body = (await readJson(request)) || {};
+    const name = String(body.name || "").trim().slice(0, 100);
+    const email = String(body.email || "").trim().toLowerCase();
+    const password = typeof body.password === "string" ? body.password : "";
+    const permissions = cleanPermissions(body.permissions);
+    if (!name || !isValidEmail(email)) return reply({ error: "Informe nome e e-mail válidos." }, 400);
+    if (password.length < 12 || password.length > 200) return reply({ error: "A senha deve ter de 12 a 200 caracteres." }, 400);
+    const exists = await env.DB.prepare("SELECT id FROM users WHERE LOWER(email) = ?").bind(email).first();
+    if (exists) return reply({ error: "Já existe um usuário com esse e-mail." }, 409);
+    const result = await env.DB.prepare(
+      "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)"
+    ).bind(name, email, await createPasswordHash(password), permissions.length ? "editor" : "viewer").run();
+    await env.DB.batch(permissionStatements(env, result.meta.last_row_id, permissions));
+    return reply({ ok: true, id: result.meta.last_row_id }, 201);
+  }
+
+  const target = id && (await env.DB.prepare("SELECT id, role FROM users WHERE id = ?").bind(id).first());
+  if (!target) return reply({ error: "Usuário não encontrado." }, 404);
+  if (target.role === "admin") return reply({ error: "O administrador não pode ser alterado por aqui." }, 403);
+  const endSessions = env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id);
+
+  if (request.method === "PUT") {
+    const body = (await readJson(request)) || {};
+    const permissions = cleanPermissions(body.permissions);
+    const password = typeof body.password === "string" ? body.password : "";
+    if (password && (password.length < 12 || password.length > 200)) {
+      return reply({ error: "A senha deve ter de 12 a 200 caracteres." }, 400);
+    }
+    const statements = [
+      ...permissionStatements(env, id, permissions),
+      env.DB.prepare("UPDATE users SET role = ? WHERE id = ?").bind(permissions.length ? "editor" : "viewer", id),
+    ];
+    if (password) {
+      statements.push(
+        env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await createPasswordHash(password), id),
+        endSessions);
+    }
+    await env.DB.batch(statements);
+    return reply({ ok: true });
+  }
+
+  if (request.method === "DELETE") {
+    await env.DB.batch([
+      endSessions,
+      env.DB.prepare("DELETE FROM user_permissions WHERE user_id = ?").bind(id),
+      env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id),
+    ]);
+    return reply({ ok: true });
+  }
+
+  return reply({ error: "Método não permitido." }, 405);
+}
+
+// ---------------- materiais ----------------
+
+// "estudo" é exclusivo do administrador (ver, baixar, cadastrar e excluir).
+async function canManage(env, user, category) {
+  if (!user) return false;
+  if (category === "estudo") return user.role === "admin";
+  return can(env, user, "documents");
+}
+
+async function handleDocuments(request, env, id, wantsFile, tools) {
+  const { user, reply, cors } = tools;
+  const isAdmin = user?.role === "admin";
+
+  if (request.method === "GET" && !id) {
+    const { results } = await env.DB.prepare(
+      `SELECT id, category, title, description, url, file_name, size, created_at FROM documents
+       ${isAdmin ? "" : "WHERE category != 'estudo'"} ORDER BY id DESC`
+    ).all();
+    return reply({ documents: results });
+  }
+
+  if (request.method === "POST" && !id) {
+    if (!user) return reply({ error: "Faça login para continuar." }, 401);
+    const query = new URL(request.url).searchParams;
+    const category = query.get("category");
+    const title = (query.get("title") || "").trim().slice(0, 150);
+    const description = (query.get("description") || "").trim().slice(0, 600);
+    const link = (query.get("url") || "").trim();
+    const fileName = (query.get("file_name") || "").replace(/[\\/\u0000-\u001f"]/g, "_").slice(-120);
+    if (!CATEGORIES.includes(category)) return reply({ error: "Categoria inválida." }, 400);
+    if (!(await canManage(env, user, category))) return reply({ error: "Você não tem permissão para este material." }, 403);
+    if (!title) return reply({ error: "Informe o título." }, 400);
+    if (link && !/^https:\/\//i.test(link)) return reply({ error: "O link deve começar com https://" }, 400);
+
+    const tooBig = () => reply({ error: "O arquivo deve ter no máximo 5 MB." }, 413);
+    if (Number(request.headers.get("Content-Length")) > MAX_FILE) return tooBig();
+    const bytes = await request.arrayBuffer();
+    if (bytes.byteLength > MAX_FILE) return tooBig();
+    const mime = TYPES[fileName.split(".").pop().toLowerCase()];
+    if (bytes.byteLength && !mime) return reply({ error: "Tipo de arquivo não aceito." }, 400);
+    if (!bytes.byteLength && !link) return reply({ error: "Envie um arquivo ou informe um link." }, 400);
+
+    const result = await env.DB.prepare(
+      `INSERT INTO documents (category, title, description, url, file_name, mime, size, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(category, title, description, link || null, bytes.byteLength ? fileName : null,
+      bytes.byteLength ? mime : null, bytes.byteLength, user.id).run();
+    const newId = result.meta.last_row_id;
+    try {
+      for (let i = 0; i * CHUNK < bytes.byteLength; i++) {
+        await env.DB.prepare("INSERT INTO document_chunks (document_id, idx, data) VALUES (?, ?, ?)")
+          .bind(newId, i, bytes.slice(i * CHUNK, (i + 1) * CHUNK)).run();
+      }
+    } catch (error) {
+      await removeDocument(env, newId);
+      throw error;
+    }
+    return reply({ ok: true, id: newId }, 201);
+  }
+
+  const doc = id && (await env.DB.prepare("SELECT * FROM documents WHERE id = ?").bind(id).first());
+  if (!doc || (doc.category === "estudo" && !isAdmin)) return reply({ error: "Material não encontrado." }, 404);
+
+  if (request.method === "GET" && wantsFile && doc.file_name) {
+    let index = 0;
+    const stream = new ReadableStream({
+      async pull(controller) {
+        const row = await env.DB.prepare("SELECT data FROM document_chunks WHERE document_id = ? AND idx = ?")
+          .bind(id, index++).first();
+        if (row) controller.enqueue(new Uint8Array(row.data));
+        else controller.close();
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        ...cors,
+        "Content-Type": doc.mime,
+        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(doc.file_name)}`,
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+      },
+    });
+  }
+
+  if (request.method === "DELETE" && !wantsFile) {
+    if (!(await canManage(env, user, doc.category))) return reply({ error: "Você não tem permissão para excluir." }, 403);
+    await removeDocument(env, id);
+    return reply({ ok: true });
+  }
+
+  return reply({ error: "Rota não encontrada." }, 404);
+}
+
+function removeDocument(env, id) {
+  return env.DB.batch([
+    env.DB.prepare("DELETE FROM document_chunks WHERE document_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM documents WHERE id = ?").bind(id),
+  ]);
+}
+
+// ============================================================
 // ROTEADOR PRINCIPAL
 // ============================================================
 
@@ -1504,6 +1433,32 @@ export default {
 
       const path =
         url.pathname;
+
+      // Bloqueia alterações vindas de outros sites (CSRF).
+      if (
+        request.method !== "GET" &&
+        request.headers.get("Origin") !== getFrontendOrigin(env)
+      ) {
+        return response(request, env, { error: "Origem não permitida." }, 403);
+      }
+
+      await ensureSchema(env);
+
+      const resource = path.match(/^\/api\/(users|documents)(?:\/(\d+))?(\/file)?$/);
+
+      if (resource) {
+        const [, kind, rawId, file] = resource;
+        const id = rawId ? Number(rawId) : null;
+        const tools = {
+          user: await getAuthenticatedUser(request, env),
+          reply: (data, status) => response(request, env, data, status, { "Cache-Control": "no-store" }),
+          cors: corsHeaders(request, env),
+          readJson, isValidEmail, createPasswordHash,
+        };
+
+        if (kind === "documents") return await handleDocuments(request, env, id, Boolean(file), tools);
+        if (!file) return await handleUsers(request, env, id, tools);
+      }
 
       // --------------------------------------------------------
       // HOME
@@ -1562,38 +1517,6 @@ export default {
           "GET"
       ) {
         return await handleMe(
-          request,
-          env
-        );
-      }
-
-      // --------------------------------------------------------
-      // RESET TEMPORÁRIO DE SENHA
-      // --------------------------------------------------------
-
-      if (
-        path ===
-          "/api/reset-admin-password" &&
-        request.method ===
-          "POST"
-      ) {
-        return await handleResetAdminPassword(
-          request,
-          env
-        );
-      }
-
-      // --------------------------------------------------------
-      // BOOTSTRAP ADMIN
-      // --------------------------------------------------------
-
-      if (
-        path ===
-          "/api/bootstrap-admin" &&
-        request.method ===
-          "POST"
-      ) {
-        return await handleBootstrapAdmin(
           request,
           env
         );

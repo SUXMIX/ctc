@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Painel | CTC</title>
   <link rel="icon" type="image/png" href="assets/logo-ctc.png">
-  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
   <header class="site-header">
@@ -25,7 +25,9 @@
       <p id="userGreeting">Verificando acesso...</p>
     </section>
 
-    <section class="section">
+    <div class="section admin-tabs chips" id="adminTabs" role="tablist"></div>
+
+    <section class="section admin-view hidden" id="view-olympiads">
       <div class="panel-actions">
         <h2>Olimpíadas cadastradas</h2>
         <button id="newOlympiadButton" class="button primary">+ Nova olimpíada</button>
@@ -37,6 +39,39 @@
           <tbody></tbody>
         </table>
       </div>
+    </section>
+
+    <section class="section admin-view hidden" id="view-documents">
+      <div class="panel-actions"><h2>Materiais</h2></div>
+      <form id="documentForm" class="form-grid box">
+        <div><label for="docCategory">Tipo</label><select id="docCategory"></select></div>
+        <div><label for="docTitle">Título</label><input id="docTitle" maxlength="150" required></div>
+        <div class="full-width"><label for="docDescription">Descrição</label><textarea id="docDescription" rows="2" maxlength="600"></textarea></div>
+        <div><label for="docFile">Arquivo (até 5 MB)</label><input id="docFile" type="file" accept=".pdf,.doc,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.zip"></div>
+        <div><label for="docUrl">Ou um link (https://)</label><input id="docUrl" type="url"></div>
+        <p class="form-message full-width" id="documentMessage" role="status"></p>
+        <div class="form-actions full-width"><button class="button primary" type="submit">Cadastrar material</button></div>
+      </form>
+      <ul id="documentList" class="rows"></ul>
+    </section>
+
+    <section class="section admin-view hidden" id="view-users">
+      <div class="panel-actions"><h2>Acessos</h2></div>
+      <form id="userForm" class="form-grid box" autocomplete="off">
+        <input type="hidden" id="userId">
+        <h3 class="full-width" id="userFormTitle">Novo acesso</h3>
+        <div><label for="userName">Nome</label><input id="userName" required></div>
+        <div><label for="userEmail">E-mail</label><input id="userEmail" type="email" autocomplete="off" required></div>
+        <div class="full-width"><label for="userPassword" id="userPasswordLabel">Senha (mínimo de 12 caracteres)</label><input id="userPassword" type="password" autocomplete="new-password" minlength="12" maxlength="200" required></div>
+        <fieldset class="full-width"><legend>O que esta pessoa pode fazer</legend>
+          <label><input type="checkbox" name="permission" value="olympiads"> Cadastrar e editar olimpíadas</label>
+          <label><input type="checkbox" name="permission" value="olympiads_delete"> Excluir olimpíadas</label>
+          <label><input type="checkbox" name="permission" value="documents"> Gerenciar regimento e processos seletivos</label>
+        </fieldset>
+        <p class="form-message full-width" id="userMessage" role="status"></p>
+        <div class="form-actions full-width"><button type="button" class="button secondary hidden" id="userCancel">Cancelar</button><button class="button primary" type="submit">Salvar acesso</button></div>
+      </form>
+      <ul id="userList" class="rows"></ul>
     </section>
   </main>
 
@@ -79,6 +114,7 @@
   </div>
 
   <script src="js/config.js?v=4"></script>
-  <script src="js/painel.js?v=4"></script>
+  <script src="js/painel.js?v=5"></script>
+  <script src="js/painel-acesso.js?v=5"></script>
 </body>
 </html>
