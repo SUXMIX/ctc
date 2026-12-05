@@ -3,18 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#03251d">
+  <meta name="theme-color" content="#020f0b">
+  <meta name="description" content="Área restrita do CTC">
   <title>Acesso | CTC</title>
   <link rel="icon" type="image/png" href="assets/logo-ctc.png">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="preload" href="assets/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="index.html">
-      <img src="assets/logo-ctc.png" alt="Logo CTC">
-      <div><strong>CTC</strong><span>Comitê Técnico-Científico</span></div>
+    <a class="brand" href="index.html" aria-label="CTC, início">
+      <img src="assets/logo-ctc.png" alt="">
+      <div><strong>CTC</strong><span>IFBA Campus Irecê</span></div>
     </a>
-    <button class="menu-toggle" id="menuToggle" aria-label="Abrir menu">☰</button>
+    <button class="menu-toggle" id="menuToggle" aria-label="Abrir menu" aria-expanded="false"><i></i><i></i></button>
     <nav id="mainNav">
       <a href="index.html">Início</a>
       <a href="olimpiadas.html">Oportunidades</a>
@@ -24,10 +26,10 @@
   </header>
 
   <main class="login-main">
-    <section class="login-card" id="loginCard">
+    <canvas class="sky" aria-hidden="true"></canvas>
+    <section class="login-card spot" id="loginCard">
       <img src="assets/logo-ctc.png" alt="" class="login-logo">
-      <span class="eyebrow">Área restrita</span>
-      <h1>Entrar</h1>
+      <h1 class="display">Entrar</h1>
       <p class="muted">Acesso para quem atualiza as informações do CTC.</p>
 
       <form id="loginForm" novalidate>
@@ -46,8 +48,10 @@
     </section>
   </main>
 
-  <script src="js/config.js"></script>
-  <script src="js/main.js"></script>
-  <script src="js/login.js"></script>
+  <script src="assets/vendor/gsap.min.js"></script>
+  <script src="assets/vendor/ScrollTrigger.min.js"></script>
+  <script src="js/config.js?v=4"></script>
+  <script src="js/main.js?v=4"></script>
+  <script src="js/login.js?v=4"></script>
 </body>
 </html>

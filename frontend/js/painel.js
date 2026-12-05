@@ -171,11 +171,27 @@ function fill(id) {
   });
 }
 
+/* Mostra só as datas das fases existentes e limpa as excedentes */
+function updatePhaseFields() {
+  const count = Number(document.getElementById("number_of_phases").value) || 0;
+
+  for (let i = 1; i <= 4; i++) {
+    const visible = i <= count;
+    document.getElementById(`phase${i}Field`).classList.toggle("hidden", !visible);
+    if (!visible) document.getElementById(`phase_${i}_date`).value = "";
+  }
+}
+
+document
+  .getElementById("number_of_phases")
+  ?.addEventListener("input", updatePhaseFields);
+
 function openEditor(id = null) {
   document.getElementById("editorTitle").textContent =
     id ? "Editar olimpíada" : "Nova olimpíada";
 
   fill(id);
+  updatePhaseFields();
 
   modalEditor.classList.remove("hidden");
 }
@@ -284,3 +300,10 @@ form?.addEventListener("submit", async event => {
 });
 
 init();
+
+document.querySelectorAll("[data-close-editor]").forEach(el =>
+  el.addEventListener("click", () => modalEditor.classList.add("hidden"))
+);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") modalEditor.classList.add("hidden");
+});

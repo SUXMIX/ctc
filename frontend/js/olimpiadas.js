@@ -29,9 +29,20 @@ function formatDate(value) {
     : value;
 }
 
+/* Dias até o prazo (null se não houver prazo, já tiver passado ou estiver encerrada) */
+function countdown(o) {
+  if (!o.registration_deadline || o.status === "Encerrado") return "";
+  const today = new Date().toLocaleDateString("sv-SE");
+  const days = Math.round((Date.parse(o.registration_deadline) - Date.parse(today)) / 864e5);
+  if (!(days >= 0)) return "";
+  const text = days === 0 ? "termina hoje" : days === 1 ? "falta 1 dia" : `faltam ${days} dias`;
+  return `<small class="countdown">${text}</small>`;
+}
+
 function render(items) {
-  tableBody.innerHTML = items.map(o => `
-    <tr data-id="${o.id}">
+  document.getElementById("empty").classList.toggle("hidden", items.length > 0);
+  tableBody.innerHTML = items.map((o, i) => `
+    <tr data-id="${o.id}" tabindex="0" style="--i:${i}">
       <td>
         <strong>${esc(o.acronym)}</strong>
       </td>
@@ -54,6 +65,7 @@ function render(items) {
 
       <td>
         ${formatDate(o.registration_deadline)}
+        ${countdown(o)}
       </td>
 
       <td>
@@ -61,19 +73,16 @@ function render(items) {
       </td>
 
       <td>
-        <span class="status">
+        <span class="status" data-s="${esc(o.status)}">
           ${esc(o.status) || "—"}
         </span>
       </td>
     </tr>
   `).join("");
 
-  mobileList.innerHTML = items.map(o => `
-    <button class="mobile-item" data-id="${o.id}">
-      <span>
-        <strong>${esc(o.acronym)}</strong>
-        ${esc(o.name)}
-      </span>
+  mobileList.innerHTML = items.map((o, i) => `
+    <button class="mobile-item" data-id="${o.id}" style="--i:${i}">
+      <strong>${esc(o.acronym)}</strong>
 
       <span>
         ${esc(o.area) || "—"} →
@@ -84,6 +93,9 @@ function render(items) {
   document.querySelectorAll("[data-id]").forEach(el => {
     el.addEventListener("click", () => {
       openDetails(Number(el.dataset.id));
+    });
+    el.addEventListener("keydown", e => {
+      if (e.key === "Enter" && el.tagName === "TR") openDetails(Number(el.dataset.id));
     });
   });
 }
@@ -105,10 +117,6 @@ function openDetails(id) {
     ["Forma de inscrição", o.registration_method],
     ["Prazo de inscrição", formatDate(o.registration_deadline)],
     ["Número de fases", o.number_of_phases],
-    ["Fase 1", formatDate(o.phase_1_date)],
-    ["Fase 2", formatDate(o.phase_2_date)],
-    ["Fase 3", formatDate(o.phase_3_date)],
-    ["Fase 4", formatDate(o.phase_4_date)],
     ["Status", o.status],
     ["Observações", o.extra]
   ];
@@ -120,14 +128,24 @@ function openDetails(id) {
       value !== ""
     )
     .map(([label, value]) => `
-      <div class="detail">
+      <div class="detail${label === "Observações" ? " wide" : ""}">
         <small>${esc(label)}</small>
         <strong>${esc(value)}</strong>
       </div>
     `)
     .join("");
 
+  const today = new Date().toLocaleDateString("sv-SE");
+  document.getElementById("modalTimeline").innerHTML = [1, 2, 3, 4]
+    .filter(n => o[`phase_${n}_date`])
+    .map((n, i) => {
+      const date = o[`phase_${n}_date`];
+      return `<div class="step${date < today ? " done" : ""}" style="--i:${i}">Fase ${n}<strong>${esc(formatDate(date))}</strong></div>`;
+    })
+    .join("");
+
   modal.classList.remove("hidden");
+  modal.querySelector(".modal-close").focus();
 }
 
 async function loadOlympiads() {
@@ -166,6 +184,7 @@ async function loadOlympiads() {
     loading.classList.add("hidden");
     errorBox.classList.add("hidden");
 
+    renderFilters();
     render(olympiads);
 
   } catch (error) {
@@ -176,26 +195,35 @@ async function loadOlympiads() {
   }
 }
 
-searchInput?.addEventListener("input", () => {
-  const term = searchInput.value
-    .toLowerCase()
-    .trim();
+let activeArea = "";
 
-  const filtered = olympiads.filter(o =>
-    [
-      o.acronym,
-      o.name,
-      o.area,
-      o.modality,
-      o.status
-    ].some(value =>
-      String(value ?? "")
-        .toLowerCase()
-        .includes(term)
-    )
-  );
+function applyFilters() {
+  const term = searchInput.value.toLowerCase().trim();
 
-  render(filtered);
-});
+  render(olympiads.filter(o =>
+    (!activeArea || o.area === activeArea) &&
+    [o.acronym, o.name, o.area, o.modality, o.status]
+      .some(value => String(value ?? "").toLowerCase().includes(term))
+  ));
+}
+
+function renderFilters() {
+  const box = document.getElementById("areaFilters");
+  const areas = [...new Set(olympiads.map(o => o.area).filter(Boolean))].sort();
+
+  box.innerHTML = ["", ...areas].map(area =>
+    `<button type="button" class="chip" data-area="${esc(area)}" aria-pressed="${area === activeArea}">${esc(area) || "Todas"}</button>`
+  ).join("");
+
+  box.querySelectorAll(".chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      activeArea = chip.dataset.area;
+      box.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", String(c === chip)));
+      applyFilters();
+    });
+  });
+}
+
+searchInput?.addEventListener("input", applyFilters);
 
 loadOlympiads();
