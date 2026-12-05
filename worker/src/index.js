@@ -1302,7 +1302,7 @@ async function handleUsers(request, env, id, tools) {
 
 // ---------------- materiais ----------------
 
-// "estudo" é exclusivo do administrador (ver, baixar, cadastrar e excluir).
+// Todos veem e baixam; "estudo" só é cadastrado e excluído pelo administrador.
 async function canManage(env, user, category) {
   if (!user) return false;
   if (category === "estudo") return user.role === "admin";
@@ -1311,12 +1311,10 @@ async function canManage(env, user, category) {
 
 async function handleDocuments(request, env, id, wantsFile, tools) {
   const { user, reply, cors } = tools;
-  const isAdmin = user?.role === "admin";
-
   if (request.method === "GET" && !id) {
     const { results } = await env.DB.prepare(
       `SELECT id, category, title, description, url, file_name, size, created_at FROM documents
-       ${isAdmin ? "" : "WHERE category != 'estudo'"} ORDER BY id DESC`
+       ORDER BY id DESC`
     ).all();
     return reply({ documents: results });
   }
@@ -1361,7 +1359,7 @@ async function handleDocuments(request, env, id, wantsFile, tools) {
   }
 
   const doc = id && (await env.DB.prepare("SELECT * FROM documents WHERE id = ?").bind(id).first());
-  if (!doc || (doc.category === "estudo" && !isAdmin)) return reply({ error: "Material não encontrado." }, 404);
+  if (!doc) return reply({ error: "Material não encontrado." }, 404);
 
   if (request.method === "GET" && wantsFile && doc.file_name) {
     let index = 0;
@@ -1379,7 +1377,7 @@ async function handleDocuments(request, env, id, wantsFile, tools) {
         "Content-Type": doc.mime,
         "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(doc.file_name)}`,
         "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "private, no-store",
+        "Cache-Control": "no-store",
       },
     });
   }

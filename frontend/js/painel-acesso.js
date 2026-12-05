@@ -36,11 +36,11 @@ async function loadDocuments() {
     const { documents } = await request("/api/documents");
     $("documentList").innerHTML = documents.map(d => `
       <li>
-        <div><strong>${esc(d.title)}</strong><small>${CATEGORY[d.category]}${d.category === "estudo" ? ", visível só para o administrador" : ""}</small></div>
+        <div><strong>${esc(d.title)}</strong><small>${CATEGORY[d.category]}</small></div>
         <div>
           ${d.file_name ? `<button type="button" class="admin-action" data-download="${d.id}" data-name="${esc(d.file_name)}">Baixar</button>` : ""}
           ${d.url?.startsWith("https://") ? `<a class="admin-action" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Abrir link</a>` : ""}
-          <button type="button" class="admin-action delete" data-remove="${d.id}">Excluir</button>
+          ${d.category !== "estudo" || viewer.role === "admin" ? `<button type="button" class="admin-action delete" data-remove="${d.id}">Excluir</button>` : ""}
         </div>
       </li>`).join("") || '<li class="muted">Nenhum material cadastrado.</li>';
   } catch (e) {

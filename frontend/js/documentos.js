@@ -1,13 +1,13 @@
-/* Regimento e processos seletivos publicados. Se a API falhar, ficam os cartões padrão. */
+/* Materiais publicados. Se a API falhar, ficam os cartões padrão. */
 (async function () {
   const api = window.CTC_CONFIG?.API_URL;
   try {
     const response = await fetch(`${api}/api/documents`);
     if (!response.ok) return;
-    const documents = (await response.json()).documents.filter(d => d.category !== "estudo");
+    const documents = (await response.json()).documents;
     if (!documents.length) return;
 
-    const labels = { regimento: "Regimento", processo: "Processo seletivo" };
+    const labels = { regimento: "Regimento", processo: "Processo seletivo", estudo: "Material de estudo" };
     const grid = document.getElementById("documentGrid");
     const el = (tag, props) => Object.assign(document.createElement(tag), props);
     grid.replaceChildren(...documents.map(d => {
