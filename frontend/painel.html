@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Painel | CTC</title>
   <link rel="icon" type="image/png" href="assets/favicon.png?v=1">
-  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
   <header class="site-header">
@@ -32,6 +32,10 @@
         <h2>Olimpíadas cadastradas</h2>
         <button id="newOlympiadButton" class="button primary">+ Nova olimpíada</button>
       </div>
+      <div class="order-bar">
+        <label class="sort-label">Ordenar por <select id="adminSort" class="sort"></select></label>
+        <button type="button" id="saveOrderButton" class="button secondary hidden">Salvar como ordem do site</button>
+      </div>
       <div id="adminMessage" class="form-message"></div>
       <div class="table-wrap">
         <table id="adminTable">
@@ -42,7 +46,7 @@
     </section>
 
     <section class="section admin-view hidden" id="view-documents">
-      <div class="panel-actions"><h2>Materiais</h2></div>
+      <div class="panel-actions"><h2>Documentos</h2></div>
       <form id="documentForm" class="form-grid box">
         <div><label for="docCategory">Tipo</label><select id="docCategory"></select></div>
         <div><label for="docTitle">Título</label><input id="docTitle" maxlength="150" required></div>
@@ -53,7 +57,37 @@
         <p class="form-message full-width" id="documentMessage" role="status"></p>
         <div class="form-actions full-width"><button class="button primary" type="submit">Cadastrar material</button></div>
       </form>
-      <ul id="documentList" class="rows"></ul>
+      <div class="order-bar">
+        <label class="sort-label">Ordenar por <select id="docAdminSort" class="sort"></select></label>
+        <button type="button" id="saveDocOrder" class="button secondary hidden">Salvar como ordem do site</button>
+      </div>
+      <div id="documentList"></div>
+    </section>
+
+    <section class="section admin-view hidden" id="view-members">
+      <div class="panel-actions"><h2>Integrantes</h2></div>
+      <form id="memberForm" class="form-grid box" autocomplete="off">
+        <input type="hidden" id="memberId">
+        <h3 class="full-width" id="memberFormTitle">Novo integrante</h3>
+        <div><label for="memberName">Nome</label><input id="memberName" maxlength="120" required></div>
+        <div><label for="memberRole">Função</label><select id="memberRole" required></select></div>
+        <div class="full-width"><label for="memberBio">Apresentação (opcional)</label><textarea id="memberBio" rows="3" maxlength="500"></textarea></div>
+        <div class="full-width"><label for="memberPhoto">Foto (opcional, é recortada em quadrado)</label><input id="memberPhoto" type="file" accept="image/png,image/jpeg,image/webp"></div>
+        <label class="full-width check hidden" id="removePhotoLabel"><input type="checkbox" id="removePhoto"> Remover a foto atual</label>
+        <p class="form-message full-width" id="memberMessage" role="status"></p>
+        <div class="form-actions full-width"><button type="button" class="button secondary hidden" id="memberCancel">Cancelar</button><button class="button primary" type="submit">Salvar integrante</button></div>
+      </form>
+      <ul id="memberList" class="rows"></ul>
+    </section>
+
+    <section class="section admin-view hidden" id="view-instagram">
+      <div class="panel-actions"><h2>Instagram</h2></div>
+      <form id="instagramForm" class="form-grid box" autocomplete="off">
+        <div class="full-width"><label for="instagramUrl">Link de uma postagem ou reel de @ifba.ctc</label><input id="instagramUrl" type="url" placeholder="https://www.instagram.com/p/..." required></div>
+        <p class="form-message full-width" id="instagramMessage" role="status"></p>
+        <div class="form-actions full-width"><button class="button primary" type="submit">Adicionar à página inicial</button></div>
+      </form>
+      <ul id="instagramList" class="rows"></ul>
     </section>
 
     <section class="section admin-view hidden" id="view-users">
@@ -67,7 +101,9 @@
         <fieldset class="full-width"><legend>O que esta pessoa pode fazer</legend>
           <label><input type="checkbox" name="permission" value="olympiads"> Cadastrar e editar olimpíadas</label>
           <label><input type="checkbox" name="permission" value="olympiads_delete"> Excluir olimpíadas</label>
-          <label><input type="checkbox" name="permission" value="documents"> Gerenciar regimento e processos seletivos</label>
+          <label><input type="checkbox" name="permission" value="documents"> Gerenciar documentos administrativos e processos seletivos</label>
+          <label><input type="checkbox" name="permission" value="members"> Gerenciar integrantes</label>
+          <label><input type="checkbox" name="permission" value="instagram"> Gerenciar postagens do Instagram</label>
         </fieldset>
         <p class="form-message full-width" id="userMessage" role="status"></p>
         <div class="form-actions full-width"><button type="button" class="button secondary hidden" id="userCancel">Cancelar</button><button class="button primary" type="submit">Salvar acesso</button></div>
@@ -90,7 +126,8 @@
         <div><label for="area">Área</label><input id="area"></div>
         <div><label for="modality">Modalidade</label><input id="modality"></div>
         <div><label for="registration_method">Forma de inscrição</label><input id="registration_method"></div>
-        <div><label for="registration_deadline">Prazo de inscrição</label><input id="registration_deadline" type="date"></div>
+        <div><label for="registration_start">Início das inscrições</label><input id="registration_start" type="date"></div>
+        <div><label for="registration_deadline">Fim das inscrições</label><input id="registration_deadline" type="date"></div>
         <div><label for="number_of_phases">Nº de fases</label><input id="number_of_phases" type="number" min="0" max="10" step="1"></div>
         <div><label for="status">Status</label>
           <select id="status">
@@ -123,7 +160,9 @@
   </div>
 
   <script src="js/config.js?v=4"></script>
-  <script src="js/painel.js?v=9"></script>
-  <script src="js/painel-acesso.js?v=9"></script>
+  <script src="js/sorting.js?v=10"></script>
+  <script src="js/painel.js?v=10"></script>
+  <script src="js/painel-acesso.js?v=10"></script>
+  <script src="js/painel-extra.js?v=10"></script>
 </body>
 </html>

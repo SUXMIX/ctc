@@ -649,12 +649,15 @@ async function handleListOlympiads(
         phase_10_date,
         official_url,
         rules_url,
+        registration_start,
         status,
         extra,
         created_at,
         updated_at
       FROM olympiads
       ORDER BY
+        position IS NULL,
+        position ASC,
         registration_deadline IS NULL,
         registration_deadline ASC,
         acronym ASC
@@ -704,6 +707,7 @@ async function handleGetOlympiad(
         phase_10_date,
         official_url,
         rules_url,
+        registration_start,
         status,
         extra,
         created_at,
@@ -828,6 +832,11 @@ async function handleCreateOlympiad(
 
   if (invalidLinks(body)) {
     return response(request, env, { error: "Os links devem começar com http:// ou https://" }, 400);
+  }
+
+  {
+    const problem = periodError(body.registration_start, registrationDeadline);
+    if (problem) return response(request, env, { error: problem }, 400);
   }
 
   const extra =
@@ -1040,6 +1049,14 @@ async function handleUpdateOlympiad(
     return response(request, env, { error: "Os links devem começar com http:// ou https://" }, 400);
   }
 
+  {
+    const problem = periodError(
+      body.registration_start === undefined ? existing.registration_start : body.registration_start,
+      registrationDeadline
+    );
+    if (problem) return response(request, env, { error: problem }, 400);
+  }
+
   const updatedAt =
     new Date().toISOString();
 
@@ -1184,7 +1201,7 @@ async function cleanupExpiredSessions(
 
 // Permissões, usuários, materiais e limite de tentativas de login.
 
-const PERMISSIONS = ["olympiads", "olympiads_delete", "documents"];
+const PERMISSIONS = ["olympiads", "olympiads_delete", "documents", "members", "instagram"];
 const CATEGORIES = ["regimento", "processo", "estudo"];
 const CHUNK = 900000; // o D1 limita o tamanho de cada linha
 const MAX_FILE = 5 * 1024 * 1024;
@@ -1212,7 +1229,7 @@ async function saveExtraPhases(env, id, body, existing) {
     columns.push(`${key} = ?`);
     values.push(value);
   }
-  for (const key of LINK_FIELDS) {
+  for (const key of [...LINK_FIELDS, "registration_start"]) {
     columns.push(`${key} = ?`);
     values.push(body[key] === undefined ? (existing?.[key] ?? null) : (String(body[key]).trim() || null));
   }
@@ -1227,6 +1244,18 @@ function invalidLinks(body) {
     return typeof value === "string" && value.trim() !== "" &&
       (value.length > 500 || !/^https?:\/\/\S+$/i.test(value.trim()));
   });
+}
+
+function realDate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+}
+
+// Retorna a mensagem de erro do período de inscrição (ou "" se estiver certo).
+function periodError(start, end) {
+  const dates = [start, end].map((value) => (value ? String(value).trim() : ""));
+  if (dates.some((value) => value && !realDate(value))) return "Informe datas válidas.";
+  if (dates[0] && dates[1] && dates[0] > dates[1]) return "O início das inscrições deve ser antes do fim.";
+  return "";
 }
 
 function invalidPhaseCount(n) {
@@ -1249,6 +1278,17 @@ async function ensureSchema(env) {
       PRIMARY KEY (document_id, idx))`,
     `CREATE TABLE IF NOT EXISTS login_attempts (
       email TEXT NOT NULL, ip TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS members (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, role TEXT NOT NULL, bio TEXT,
+      photo_mime TEXT, position INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+    `CREATE TABLE IF NOT EXISTS member_photo_chunks (
+      member_id INTEGER NOT NULL, idx INTEGER NOT NULL, data BLOB NOT NULL,
+      PRIMARY KEY (member_id, idx))`,
+    `CREATE TABLE IF NOT EXISTS instagram_posts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL, kind TEXT NOT NULL,
+      code TEXT NOT NULL UNIQUE, position INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
   ].map((sql) => env.DB.prepare(sql)));
 
   // Fases 5 a 10 das olimpíadas (as colunas 1 a 4 já existem)
@@ -1271,11 +1311,14 @@ async function ensureSchema(env) {
     ["olympiads", "official_url", olympiadColumns],
     ["olympiads", "rules_url", olympiadColumns],
     ["documents", "subtitle", documentColumns],
+    ["olympiads", "registration_start", olympiadColumns],
+    ["olympiads", "position", olympiadColumns],
+    ["documents", "position", documentColumns],
   ];
   for (const [table, column, known] of additions) {
     if (known.has(column)) continue;
     try {
-      await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`).run();
+      await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${column === "position" ? "INTEGER" : "TEXT"}`).run();
     } catch (error) {
       if (!/duplicate column/i.test(String(error))) throw error;
     }
@@ -1411,7 +1454,7 @@ async function handleDocuments(request, env, id, wantsFile, tools) {
   if (request.method === "GET" && !id) {
     const { results } = await env.DB.prepare(
       `SELECT id, category, title, subtitle, description, url, file_name, size, created_at FROM documents
-       ORDER BY id DESC`
+       ORDER BY position IS NULL, position, id DESC`
     ).all();
     return reply({ documents: results });
   }
@@ -1496,6 +1539,204 @@ function removeDocument(env, id) {
   ]);
 }
 
+// ---------------- integrantes ----------------
+
+const MEMBER_ROLES = [
+  "Presidente", "Vice-presidente", "Comunicador", "Comunicadora", "Pesquisador", "Pesquisadora",
+  "Media designer", "Secretário", "Secretária", "Redator", "Redatora",
+];
+const MAX_PHOTO = 1.5 * 1024 * 1024;
+
+function imageType(buffer) {
+  const b = new Uint8Array(buffer.slice(0, 12));
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
+  return "";
+}
+
+async function saveChunks(env, table, column, id, bytes) {
+  await env.DB.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).bind(id).run();
+  for (let i = 0; i * CHUNK < bytes.byteLength; i++) {
+    await env.DB.prepare(`INSERT INTO ${table} (${column}, idx, data) VALUES (?, ?, ?)`)
+      .bind(id, i, bytes.slice(i * CHUNK, (i + 1) * CHUNK)).run();
+  }
+}
+
+async function handleMembers(request, env, id, wantsPhoto, tools) {
+  const { user, reply, cors } = tools;
+
+  if (request.method === "GET" && !id) {
+    const { results } = await env.DB.prepare(
+      `SELECT id, name, role, bio, photo_mime IS NOT NULL AS has_photo, updated_at
+       FROM members ORDER BY position, id`
+    ).all();
+    return reply({ members: results });
+  }
+
+  if (request.method === "GET" && id && wantsPhoto) {
+    const member = await env.DB.prepare("SELECT photo_mime FROM members WHERE id = ?").bind(id).first();
+    if (!member?.photo_mime) return reply({ error: "Foto não encontrada." }, 404);
+    let index = 0;
+    const stream = new ReadableStream({
+      async pull(controller) {
+        const row = await env.DB.prepare("SELECT data FROM member_photo_chunks WHERE member_id = ? AND idx = ?")
+          .bind(id, index++).first();
+        if (row) controller.enqueue(new Uint8Array(row.data));
+        else controller.close();
+      },
+    });
+    return new Response(stream, {
+      headers: { ...cors, "Content-Type": member.photo_mime, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" },
+    });
+  }
+
+  if (!user) return reply({ error: "Faça login para continuar." }, 401);
+  if (!(await can(env, user, "members"))) return reply({ error: "Você não tem permissão para gerenciar integrantes." }, 403);
+
+  const writes = (request.method === "POST" && !id) || (request.method === "PUT" && id && !wantsPhoto);
+  if (writes) {
+    const query = new URL(request.url).searchParams;
+    const name = (query.get("name") || "").trim().slice(0, 100);
+    const role = query.get("role") || "";
+    const bio = (query.get("bio") || "").trim().slice(0, 200);
+    if (!name) return reply({ error: "Informe o nome." }, 400);
+    if (!MEMBER_ROLES.includes(role)) return reply({ error: "Escolha um cargo válido." }, 400);
+
+    const tooBig = () => reply({ error: "A foto deve ter no máximo 1,5 MB." }, 413);
+    if (Number(request.headers.get("Content-Length")) > MAX_PHOTO) return tooBig();
+    const bytes = await request.arrayBuffer();
+    if (bytes.byteLength > MAX_PHOTO) return tooBig();
+    const mime = bytes.byteLength ? imageType(bytes) : "";
+    if (bytes.byteLength && !mime) return reply({ error: "A foto deve ser PNG, JPG ou WebP." }, 400);
+    const now = new Date().toISOString();
+
+    if (request.method === "POST") {
+      const result = await env.DB.prepare(
+        `INSERT INTO members (name, role, bio, photo_mime, position, updated_at)
+         VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM members), ?)`
+      ).bind(name, role, bio, mime || null, now).run();
+      const newId = result.meta.last_row_id;
+      if (bytes.byteLength) {
+        try {
+          await saveChunks(env, "member_photo_chunks", "member_id", newId, bytes);
+        } catch (error) {
+          await env.DB.batch([
+            env.DB.prepare("DELETE FROM member_photo_chunks WHERE member_id = ?").bind(newId),
+            env.DB.prepare("DELETE FROM members WHERE id = ?").bind(newId),
+          ]);
+          throw error;
+        }
+      }
+      return reply({ ok: true, id: newId }, 201);
+    }
+
+    const existing = await env.DB.prepare("SELECT id FROM members WHERE id = ?").bind(id).first();
+    if (!existing) return reply({ error: "Integrante não encontrado." }, 404);
+    await env.DB.prepare("UPDATE members SET name = ?, role = ?, bio = ?, updated_at = ? WHERE id = ?")
+      .bind(name, role, bio, now, id).run();
+    if (bytes.byteLength) {
+      await saveChunks(env, "member_photo_chunks", "member_id", id, bytes);
+      await env.DB.prepare("UPDATE members SET photo_mime = ? WHERE id = ?").bind(mime, id).run();
+    } else if (query.get("remove_photo") === "1") {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM member_photo_chunks WHERE member_id = ?").bind(id),
+        env.DB.prepare("UPDATE members SET photo_mime = NULL WHERE id = ?").bind(id),
+      ]);
+    }
+    return reply({ ok: true });
+  }
+
+  if (request.method === "DELETE" && id) {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM member_photo_chunks WHERE member_id = ?").bind(id),
+      env.DB.prepare("DELETE FROM members WHERE id = ?").bind(id),
+    ]);
+    return reply({ ok: true });
+  }
+
+  return reply({ error: "Rota não encontrada." }, 404);
+}
+
+// ---------------- postagens do Instagram ----------------
+
+const INSTAGRAM_URL = /^https:\/\/(?:www\.)?instagram\.com\/(?:[A-Za-z0-9._]+\/)?(p|reel|tv)\/([A-Za-z0-9_-]{5,40})\/?(?:[?#].*)?$/;
+
+async function handleInstagram(request, env, id, tools) {
+  const { user, reply, readJson } = tools;
+
+  if (request.method === "GET" && !id) {
+    const { results } = await env.DB.prepare(
+      "SELECT id, url, kind, code FROM instagram_posts ORDER BY position, id DESC"
+    ).all();
+    return reply({ posts: results });
+  }
+
+  if (!user) return reply({ error: "Faça login para continuar." }, 401);
+  if (!(await can(env, user, "instagram"))) return reply({ error: "Você não tem permissão para gerenciar o Instagram." }, 403);
+
+  if (request.method === "POST" && !id) {
+    const body = (await readJson(request)) || {};
+    const match = String(body.url || "").trim().match(INSTAGRAM_URL);
+    if (!match) return reply({ error: "Cole o link de uma postagem ou reel, como instagram.com/p/…" }, 400);
+    const kind = match[1] === "p" ? "p" : "reel";
+    const code = match[2];
+    const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM instagram_posts").first();
+    if (n >= 30) return reply({ error: "Limite de 30 postagens. Remova alguma antes." }, 400);
+    if (await env.DB.prepare("SELECT id FROM instagram_posts WHERE code = ?").bind(code).first()) {
+      return reply({ error: "Essa postagem já foi adicionada." }, 409);
+    }
+    const result = await env.DB.prepare(
+      `INSERT INTO instagram_posts (url, kind, code, position)
+       VALUES (?, ?, ?, (SELECT COALESCE(MIN(position), 1) - 1 FROM instagram_posts))`
+    ).bind(`https://www.instagram.com/${kind}/${code}/`, kind, code).run();
+    return reply({ ok: true, id: result.meta.last_row_id }, 201);
+  }
+
+  if (request.method === "DELETE" && id) {
+    await env.DB.prepare("DELETE FROM instagram_posts WHERE id = ?").bind(id).run();
+    return reply({ ok: true });
+  }
+
+  return reply({ error: "Rota não encontrada." }, 404);
+}
+
+// ---------------- ordem manual ----------------
+
+const ORDER_PERMISSION = { olympiads: "olympiads", documents: "documents", members: "members", instagram: "instagram" };
+
+async function handleReorder(request, env, table, tools) {
+  const { user, reply, readJson } = tools;
+  if (!user) return reply({ error: "Faça login para continuar." }, 401);
+  if (!(await can(env, user, ORDER_PERMISSION[table]))) return reply({ error: "Você não tem permissão para mudar a ordem." }, 403);
+
+  const body = (await readJson(request)) || {};
+  const ids = Array.isArray(body.ids) ? body.ids.map(Number) : [];
+  if (!ids.length || ids.length > 500 || ids.some((n) => !Number.isInteger(n) || n < 1) || new Set(ids).size !== ids.length) {
+    return reply({ error: "Lista de ordem inválida." }, 400);
+  }
+
+  if (table === "documents" && user.role !== "admin") {
+    const { results } = await env.DB.prepare(
+      `SELECT id FROM documents WHERE category = 'estudo' AND id IN (${ids.map(() => "?").join(",")})`
+    ).bind(...ids).all();
+    if (results.length) return reply({ error: "Somente o administrador muda a ordem dos materiais de estudo." }, 403);
+  }
+
+  await env.DB.batch(ids.map((id, index) =>
+    env.DB.prepare(`UPDATE ${table} SET position = ? WHERE id = ?`).bind(index + 1, id)));
+  return reply({ ok: true });
+}
+
+async function buildTools(request, env) {
+  return {
+    user: await getAuthenticatedUser(request, env),
+    reply: (data, status) => response(request, env, data, status, { "Cache-Control": "no-store" }),
+    cors: corsHeaders(request, env),
+    readJson, isValidEmail, createPasswordHash,
+  };
+}
+
 // ============================================================
 // ROTEADOR PRINCIPAL
 // ============================================================
@@ -1540,20 +1781,23 @@ export default {
 
       await ensureSchema(env);
 
-      const resource = path.match(/^\/api\/(users|documents)(?:\/(\d+))?(\/file)?$/);
+      const orderRoute = path.match(/^\/api\/(olympiads|documents|members|instagram)\/order$/);
+
+      if (orderRoute && request.method === "PUT") {
+        return await handleReorder(request, env, orderRoute[1], await buildTools(request, env));
+      }
+
+      const resource = path.match(/^\/api\/(users|documents|members|instagram)(?:\/(\d+))?(\/file|\/photo)?$/);
 
       if (resource) {
-        const [, kind, rawId, file] = resource;
+        const [, kind, rawId, extra] = resource;
         const id = rawId ? Number(rawId) : null;
-        const tools = {
-          user: await getAuthenticatedUser(request, env),
-          reply: (data, status) => response(request, env, data, status, { "Cache-Control": "no-store" }),
-          cors: corsHeaders(request, env),
-          readJson, isValidEmail, createPasswordHash,
-        };
+        const tools = await buildTools(request, env);
 
-        if (kind === "documents") return await handleDocuments(request, env, id, Boolean(file), tools);
-        if (!file) return await handleUsers(request, env, id, tools);
+        if (kind === "documents") return await handleDocuments(request, env, id, extra === "/file", tools);
+        if (kind === "members") return await handleMembers(request, env, id, extra === "/photo", tools);
+        if (kind === "instagram" && !extra) return await handleInstagram(request, env, id, tools);
+        if (kind === "users" && !extra) return await handleUsers(request, env, id, tools);
       }
 
       // --------------------------------------------------------

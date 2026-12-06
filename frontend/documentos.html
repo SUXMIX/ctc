@@ -8,7 +8,7 @@
   <title>Documentos | CTC</title>
   <link rel="icon" type="image/png" href="assets/favicon.png?v=1">
   <link rel="preload" href="assets/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
   <header class="site-header">
@@ -21,6 +21,7 @@
       <a href="index.html">Início</a>
       <a href="olimpiadas.html">Oportunidades</a>
       <a class="active" href="documentos.html">Documentos</a>
+      <a href="integrantes.html">Integrantes</a>
       <a class="nav-login" href="login.html">Acesso</a>
     </nav>
   </header>
@@ -29,12 +30,15 @@
     <section class="page-hero">
       <canvas class="sky" aria-hidden="true"></canvas>
       <h1 class="display"><span class="line" data-split>Documentos</span><span class="line" data-split>e editais</span></h1>
-      <p>Regulamentos, comunicados e processos seletivos do CTC.</p>
+      <p>Portarias, regulamentos, comunicados e processos seletivos do CTC.</p>
     </section>
 
     <section class="section">
+      <div class="doc-toolbar">
+        <label class="sort-label">Ordenar por <select id="docSort" class="sort"></select></label>
+      </div>
       <div class="document-grid" id="documentGrid">
-        <article class="document-card spot reveal" data-category="regimento"><svg class="star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0C53 36 64 47 100 50C64 53 53 64 50 100C47 64 36 53 0 50C36 47 47 36 50 0Z"/></svg><h2 class="display">Regimento do CTC</h2><p>Documento institucional com as atribuições e organização do comitê.</p><div class="doc-list"><span class="pending">Arquivo ainda não cadastrado</span></div></article>
+        <article class="document-card spot reveal" data-category="regimento"><svg class="star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0C53 36 64 47 100 50C64 53 53 64 50 100C47 64 36 53 0 50C36 47 47 36 50 0Z"/></svg><h2 class="display">Documentos administrativos</h2><p>Portarias, regimento e demais documentos que organizam o funcionamento do comitê.</p><div class="doc-list"><span class="pending">Arquivo ainda não cadastrado</span></div></article>
         <article class="document-card spot reveal" data-category="processo"><svg class="star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0C53 36 64 47 100 50C64 53 53 64 50 100C47 64 36 53 0 50C36 47 47 36 50 0Z"/></svg><h2 class="display">Processos seletivos</h2><p>Processos seletivos e oportunidades abertas pelo CTC.</p><div class="doc-list"><span class="pending">Arquivo ainda não cadastrado</span></div></article>
         <article class="document-card spot reveal" data-category="estudo"><svg class="star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0C53 36 64 47 100 50C64 53 53 64 50 100C47 64 36 53 0 50C36 47 47 36 50 0Z"/></svg><h2 class="display">Materiais de preparação</h2><p>Materiais úteis para estudantes que participarão de olimpíadas.</p><div class="doc-list"><span class="pending">Arquivo ainda não cadastrado</span></div></article>
       </div>
@@ -51,6 +55,7 @@
   <script src="assets/vendor/ScrollTrigger.min.js"></script>
   <script src="js/config.js?v=4"></script>
   <script src="js/main.js?v=7"></script>
-  <script src="js/documentos.js?v=9"></script>
+  <script src="js/sorting.js?v=10"></script>
+  <script src="js/documentos.js?v=10"></script>
 </body>
 </html>

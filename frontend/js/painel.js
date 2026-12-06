@@ -119,6 +119,7 @@ function renderTable() {
       </td>
 
       <td>
+        ${allowed("olympiads") ? `<button class="admin-action move" data-move="-1" data-id="${o.id}" aria-label="Subir ${esc(o.acronym)}">▲</button><button class="admin-action move" data-move="1" data-id="${o.id}" aria-label="Descer ${esc(o.acronym)}">▼</button>` : ""}
         ${allowed("olympiads") ? `<button class="admin-action" data-edit="${o.id}">Editar</button>` : ""}
 
         ${allowed("olympiads_delete") ? `<button class="admin-action delete" data-delete="${o.id}">Excluir</button>` : ""}
@@ -130,6 +131,10 @@ function renderTable() {
     button.addEventListener("click", () => {
       openEditor(Number(button.dataset.edit));
     });
+  });
+
+  tbody.querySelectorAll("[data-move]").forEach(button => {
+    button.addEventListener("click", () => moveOlympiad(Number(button.dataset.id), Number(button.dataset.move)));
   });
 
   tbody.querySelectorAll("[data-delete]").forEach(button => {
@@ -148,6 +153,7 @@ function fill(id) {
     "area",
     "modality",
     "registration_method",
+    "registration_start",
     "registration_deadline",
     "number_of_phases",
     "status",
@@ -254,6 +260,7 @@ form?.addEventListener("submit", async event => {
     "area",
     "modality",
     "registration_method",
+    "registration_start",
     "registration_deadline",
     "number_of_phases",
     "status",
@@ -321,4 +328,43 @@ document.querySelectorAll("[data-close-editor]").forEach(el =>
 );
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") modalEditor.classList.add("hidden");
+});
+
+
+/* ---- ordem das olimpíadas ---- */
+const adminSort = document.getElementById("adminSort");
+const saveOrder = document.getElementById("saveOrderButton");
+CTC_SORT.fill(adminSort, "olympiads");
+
+function orderChanged() {
+  saveOrder.classList.toggle("hidden", !allowed("olympiads"));
+}
+
+adminSort.addEventListener("change", () => {
+  if (adminSort.value === "manual") return load();
+  data = CTC_SORT.sort(data, adminSort.value);
+  renderTable();
+  orderChanged();
+});
+
+function moveOlympiad(id, step) {
+  const from = data.findIndex(o => o.id === id);
+  const to = from + step;
+  if (from < 0 || to < 0 || to >= data.length) return;
+  [data[from], data[to]] = [data[to], data[from]];
+  renderTable();
+  orderChanged();
+}
+
+saveOrder.addEventListener("click", async () => {
+  try {
+    await request("/api/olympiads/order", { method: "PUT", body: JSON.stringify({ ids: data.map(o => o.id) }) });
+    adminSort.value = "manual";
+    saveOrder.classList.add("hidden");
+    message.textContent = "Ordem salva. O site já mostra as olimpíadas nessa sequência.";
+    message.classList.add("ok");
+  } catch (e) {
+    message.textContent = e.message;
+    message.classList.remove("ok");
+  }
 });

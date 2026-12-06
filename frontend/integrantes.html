@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#020f0b">
+  <meta name="description" content="Integrantes do Comitê Técnico-Científico do IFBA Campus Irecê">
+  <title>Integrantes | CTC</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png?v=1">
+  <link rel="preload" href="assets/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css?v=10">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="CTC, início">
+      <img src="assets/logo-ctc.png" alt="">
+      <div><strong>CTC</strong><span>IFBA Campus Irecê</span></div>
+    </a>
+    <button class="menu-toggle" id="menuToggle" aria-label="Abrir menu" aria-expanded="false"><i></i><i></i></button>
+    <nav id="mainNav">
+      <a href="index.html">Início</a>
+      <a href="olimpiadas.html">Oportunidades</a>
+      <a href="documentos.html">Documentos</a>
+      <a class="active" href="integrantes.html">Integrantes</a>
+      <a class="nav-login" href="login.html">Acesso</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <canvas class="sky" aria-hidden="true"></canvas>
+      <h1 class="display"><span class="line" data-split>Integrantes</span><span class="line" data-split>do CTC</span></h1>
+      <p>As pessoas que organizam as atividades do comitê e aproximam os estudantes das oportunidades científicas.</p>
+    </section>
+
+    <section class="section">
+      <div id="memberGroups" class="member-groups" aria-live="polite">
+        <p class="state" id="membersState">Carregando integrantes...</p>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <p class="foot-word" aria-hidden="true">CIÊNCIA</p>
+    <div class="foot-row">
+      <div><strong>Comitê Técnico-Científico</strong><p>IFBA Campus Irecê</p></div>
+      <div class="foot-note"><p>Ciência, tecnologia e oportunidades</p><p class="made-with">Site feito com IA</p></div>
+    </div>
+  </footer>
+  <script src="assets/vendor/gsap.min.js"></script>
+  <script src="assets/vendor/ScrollTrigger.min.js"></script>
+  <script src="js/config.js?v=4"></script>
+  <script src="js/main.js?v=7"></script>
+  <script src="js/integrantes.js?v=10"></script>
+</body>
+</html>

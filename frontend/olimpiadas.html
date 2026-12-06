@@ -8,7 +8,7 @@
   <title>Oportunidades | CTC</title>
   <link rel="icon" type="image/png" href="assets/favicon.png?v=1">
   <link rel="preload" href="assets/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
   <header class="site-header">
@@ -21,6 +21,7 @@
       <a href="index.html">Início</a>
       <a class="active" href="olimpiadas.html">Oportunidades</a>
       <a href="documentos.html">Documentos</a>
+      <a href="integrantes.html">Integrantes</a>
       <a class="nav-login" href="login.html">Acesso</a>
     </nav>
   </header>
@@ -38,7 +39,10 @@
           <h2>Olimpíadas</h2>
           <p class="muted">Clique em uma oportunidade para ver todos os detalhes.</p>
         </div>
-        <input id="searchInput" class="search" type="search" placeholder="Buscar por sigla, nome ou área" aria-label="Pesquisar">
+        <div class="toolbar-controls">
+          <input id="searchInput" class="search" type="search" placeholder="Buscar por sigla, nome ou área" aria-label="Pesquisar">
+          <label class="sort-label">Ordenar por <select id="sortSelect" class="sort"></select></label>
+        </div>
       </div>
 
       <div id="loading" class="state">Carregando oportunidades...</div>
@@ -52,8 +56,8 @@
               <th>Olimpíada</th>
               <th>Área</th>
               <th>Modalidade</th>
-              <th>Inscrição</th>
-              <th>Prazo</th>
+              <th>Forma de inscrição</th>
+              <th>Período de inscrição</th>
               <th>Fases</th>
               <th>Status</th>
             </tr>
@@ -91,6 +95,7 @@
   <script src="assets/vendor/ScrollTrigger.min.js"></script>
   <script src="js/config.js?v=4"></script>
   <script src="js/main.js?v=7"></script>
-  <script src="js/olimpiadas.js?v=9"></script>
+  <script src="js/sorting.js?v=10"></script>
+  <script src="js/olimpiadas.js?v=10"></script>
 </body>
 </html>

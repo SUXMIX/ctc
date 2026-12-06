@@ -1,6 +1,6 @@
 /* Abas do painel, materiais e acessos. Usa API, request() e esc() de painel.js */
-const CATEGORY = { regimento: "Regimento", processo: "Processo seletivo", estudo: "Material de estudo" };
-const PERMISSION = { olympiads: "edita olimpíadas", olympiads_delete: "exclui olimpíadas", documents: "gerencia documentos" };
+const CATEGORY = { regimento: "Documento administrativo", processo: "Processo seletivo", estudo: "Material de preparação" };
+const PERMISSION = { olympiads: "edita olimpíadas", olympiads_delete: "exclui olimpíadas", documents: "gerencia documentos", members: "gerencia integrantes", instagram: "gerencia o Instagram" };
 const $ = id => document.getElementById(id);
 let viewer, users = [];
 
@@ -8,7 +8,9 @@ function setupAccess(user) {
   viewer = user;
   const isAdmin = user.role === "admin";
   const tabs = [["olympiads", "Olimpíadas", true],
-    ["documents", "Materiais", user.permissions.includes("documents")],
+    ["documents", "Documentos", user.permissions.includes("documents")],
+    ["members", "Integrantes", user.permissions.includes("members")],
+    ["instagram", "Instagram", user.permissions.includes("instagram")],
     ["users", "Acessos", isAdmin]].filter(t => t[2]);
 
   $("adminTabs").innerHTML = tabs.map(([id, label]) => `<button type="button" class="chip" role="tab" data-tab="${id}">${label}</button>`).join("");
@@ -16,6 +18,8 @@ function setupAccess(user) {
     document.querySelectorAll(".admin-view").forEach(v => v.classList.toggle("hidden", v.id !== `view-${id}`));
     $("adminTabs").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tab === id)));
     if (id === "documents") loadDocuments();
+    if (id === "members") loadMembers();
+    if (id === "instagram") loadInstagram();
     if (id === "users") loadUsers();
   };
   $("adminTabs").addEventListener("click", e => e.target.dataset.tab && show(e.target.dataset.tab));
@@ -31,26 +35,70 @@ function say(id, text, ok = false) {
   $(id).classList.toggle("ok", ok);
 }
 
-async function loadDocuments() {
-  try {
-    const { documents } = await request("/api/documents");
-    $("documentList").innerHTML = documents.map(d => `
+const docSort = $("docAdminSort"), saveDocOrder = $("saveDocOrder");
+CTC_SORT.fill(docSort, "documents");
+let docsChanged = false;
+
+function markDocs(changed) {
+  docsChanged = changed;
+  saveDocOrder.classList.toggle("hidden", !changed);
+}
+
+function renderDocuments() {
+  const editable = d => d.category !== "estudo" || viewer.role === "admin";
+  $("documentList").innerHTML = Object.entries(CATEGORY).map(([key, label]) => {
+    const own = docs.filter(d => d.category === key);
+    if (!own.length) return "";
+    return `<h3 class="group-title">${label}</h3><ul class="rows">${own.map(d => `
       <li>
-        <div><strong>${esc(d.title)}</strong><small>${CATEGORY[d.category]}</small></div>
+        <div><strong>${esc(d.title)}</strong><small>${esc(d.subtitle || "")}</small></div>
         <div>
+          ${editable(d) ? orderButtons(d.id, d.title) : ""}
           ${d.file_name ? `<button type="button" class="admin-action" data-download="${d.id}" data-name="${esc(d.file_name)}">Baixar</button>` : ""}
           ${d.url?.startsWith("https://") ? `<a class="admin-action" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Abrir link</a>` : ""}
-          ${d.category !== "estudo" || viewer.role === "admin" ? `<button type="button" class="admin-action delete" data-remove="${d.id}">Excluir</button>` : ""}
+          ${editable(d) ? `<button type="button" class="admin-action delete" data-remove="${d.id}">Excluir</button>` : ""}
         </div>
-      </li>`).join("") || '<li class="muted">Nenhum material cadastrado.</li>';
+      </li>`).join("")}</ul>`;
+  }).join("") || '<ul class="rows"><li class="muted">Nenhum documento cadastrado.</li></ul>';
+}
+
+async function loadDocuments() {
+  try {
+    ({ documents: docs } = await request("/api/documents"));
+    docSort.value = "manual";
+    markDocs(false);
+    renderDocuments();
   } catch (e) {
     say("documentMessage", e.message);
   }
 }
 
+docSort.addEventListener("change", () => {
+  if (docSort.value === "manual") return loadDocuments();
+  docs = CTC_SORT.sort(docs, docSort.value);
+  renderDocuments();
+  markDocs(true);
+});
+
+saveDocOrder.addEventListener("click", async () => {
+  const ids = docs.filter(d => d.category !== "estudo" || viewer.role === "admin");
+  if (await saveOrderOf("documents", ids, "documentMessage")) await loadDocuments();
+});
+
 $("documentList").addEventListener("click", async e => {
-  const { download, remove, name } = e.target.dataset;
+  const { download, remove, name, move, id } = e.target.dataset;
   try {
+    if (move) {
+      const item = docs.find(d => d.id === Number(id));
+      const group = docs.filter(d => d.category === item.category);
+      const target = group[group.indexOf(item) + Number(move)];
+      if (target) {
+        const a = docs.indexOf(item), b = docs.indexOf(target);
+        [docs[a], docs[b]] = [docs[b], docs[a]];
+        renderDocuments();
+        markDocs(true);
+      }
+    }
     if (download) {
       const response = await fetch(`${API}/api/documents/${download}/file`, { credentials: "include" });
       if (!response.ok) throw new Error("Não foi possível baixar o arquivo.");

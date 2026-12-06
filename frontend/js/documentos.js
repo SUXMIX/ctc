@@ -51,17 +51,26 @@
     return node;
   }
 
-  try {
-    const response = await fetch(`${api}/api/documents`);
-    if (!response.ok) return;
-    const { documents } = await response.json();
+  const select = document.getElementById("docSort");
+  CTC_SORT.fill(select, "documents");
+  let documents = [];
 
+  function render() {
     document.querySelectorAll(".document-card[data-category]").forEach(card => {
-      const own = documents.filter(d => d.category === card.dataset.category);
+      const own = CTC_SORT.sort(documents.filter(d => d.category === card.dataset.category), select.value);
       if (!own.length) return;
       const list = card.querySelector(".doc-list");
       list.replaceChildren(...own.map(d => item(d, list)));
     });
+  }
+
+  select.addEventListener("change", render);
+
+  try {
+    const response = await fetch(`${api}/api/documents`);
+    if (!response.ok) return;
+    ({ documents } = await response.json());
+    render();
   } catch (error) {
     console.error("Erro ao carregar documentos:", error);
   }

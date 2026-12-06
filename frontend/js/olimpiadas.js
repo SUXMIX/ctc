@@ -8,6 +8,7 @@ const loading = document.getElementById("loading");
 const errorBox = document.getElementById("error");
 const searchInput = document.getElementById("searchInput");
 const modal = document.getElementById("detailsModal");
+const sortSelect = document.getElementById("sortSelect");
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({
@@ -29,14 +30,37 @@ function formatDate(value) {
     : value;
 }
 
-/* Dias até o prazo (null se não houver prazo, já tiver passado ou estiver encerrada) */
+/* "10/02/2027 a 20/03/2027", "Até 20/03/2027" ou "A partir de 10/02/2027" */
+function periodText(o) {
+  const { registration_start: start, registration_deadline: end } = o;
+  if (start && end) return `${formatDate(start)} a ${formatDate(end)}`;
+  if (end) return `Até ${formatDate(end)}`;
+  if (start) return `A partir de ${formatDate(start)}`;
+  return "—";
+}
+
+function periodHtml(o) {
+  const { registration_start: start, registration_deadline: end } = o;
+  if (start && end) return `${formatDate(start)}<br>a ${formatDate(end)}`;
+  return esc(periodText(o));
+}
+
+const daysUntil = date =>
+  Math.round((Date.parse(date) - Date.parse(new Date().toLocaleDateString("sv-SE"))) / 864e5);
+
+/* Situação do período: abre em breve, aberto, termina hoje ou encerrado */
 function countdown(o) {
-  if (!o.registration_deadline || o.status === "Encerrado") return "";
-  const today = new Date().toLocaleDateString("sv-SE");
-  const days = Math.round((Date.parse(o.registration_deadline) - Date.parse(today)) / 864e5);
-  if (!(days >= 0)) return "";
-  const text = days === 0 ? "termina hoje" : days === 1 ? "falta 1 dia" : `faltam ${days} dias`;
-  return `<small class="countdown">${text}</small>`;
+  if (o.status === "Encerrado") return "";
+  const { registration_start: start, registration_deadline: end } = o;
+  const plural = (n, one, many) => (n === 1 ? one : many.replace("{n}", n));
+
+  if (start && daysUntil(start) > 0) {
+    return `<small class="countdown">${plural(daysUntil(start), "abre amanhã", "abre em {n} dias")}</small>`;
+  }
+  if (!end) return "";
+  const days = daysUntil(end);
+  if (days < 0) return '<small class="countdown closed">inscrições encerradas</small>';
+  return `<small class="countdown">${days === 0 ? "termina hoje" : plural(days, "falta 1 dia", "faltam {n} dias")}</small>`;
 }
 
 function render(items) {
@@ -64,7 +88,7 @@ function render(items) {
       </td>
 
       <td>
-        ${formatDate(o.registration_deadline)}
+        <span class="period">${periodHtml(o)}</span>
         ${countdown(o)}
       </td>
 
@@ -115,7 +139,7 @@ function openDetails(id) {
     ["Área", o.area],
     ["Modalidade", o.modality],
     ["Forma de inscrição", o.registration_method],
-    ["Prazo de inscrição", formatDate(o.registration_deadline)],
+    ["Inscrições", periodText(o)],
     ["Número de fases", o.number_of_phases],
     ["Status", o.status],
     ["Observações", o.extra]
@@ -191,7 +215,7 @@ async function loadOlympiads() {
     loading.classList.add("hidden");
     errorBox.classList.add("hidden");
 
-    render(olympiads);
+    applyFilters();
 
   } catch (error) {
     console.error("Erro ao carregar olimpíadas:", error);
@@ -204,12 +228,17 @@ async function loadOlympiads() {
 function applyFilters() {
   const term = searchInput.value.toLowerCase().trim();
 
-  render(olympiads.filter(o =>
-    [o.acronym, o.name, o.area, o.modality, o.status]
-      .some(value => String(value ?? "").toLowerCase().includes(term))
+  render(CTC_SORT.sort(
+    olympiads.filter(o =>
+      [o.acronym, o.name, o.area, o.modality, o.status]
+        .some(value => String(value ?? "").toLowerCase().includes(term))
+    ),
+    sortSelect.value
   ));
 }
 
+CTC_SORT.fill(sortSelect, "olympiads");
+sortSelect.addEventListener("change", applyFilters);
 searchInput?.addEventListener("input", applyFilters);
 
 loadOlympiads();
