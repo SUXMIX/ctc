@@ -136,7 +136,7 @@ function openDetails(id) {
     .join("");
 
   const today = new Date().toLocaleDateString("sv-SE");
-  document.getElementById("modalTimeline").innerHTML = [1, 2, 3, 4]
+  document.getElementById("modalTimeline").innerHTML = Array.from({ length: 10 }, (_, i) => i + 1)
     .filter(n => o[`phase_${n}_date`])
     .map((n, i) => {
       const date = o[`phase_${n}_date`];

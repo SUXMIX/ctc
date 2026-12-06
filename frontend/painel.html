@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Painel | CTC</title>
   <link rel="icon" type="image/png" href="assets/favicon.png?v=1">
-  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
   <header class="site-header">
@@ -90,7 +90,7 @@
         <div><label for="modality">Modalidade</label><input id="modality"></div>
         <div><label for="registration_method">Forma de inscrição</label><input id="registration_method"></div>
         <div><label for="registration_deadline">Prazo de inscrição</label><input id="registration_deadline" type="date"></div>
-        <div><label for="number_of_phases">Nº de fases</label><input id="number_of_phases" type="number" min="0" max="4" step="1"></div>
+        <div><label for="number_of_phases">Nº de fases</label><input id="number_of_phases" type="number" min="0" max="10" step="1"></div>
         <div><label for="status">Status</label>
           <select id="status">
             <option value="Não inscrito">Não inscrito</option>
@@ -103,6 +103,12 @@
         <div id="phase2Field" class="phase-field hidden"><label for="phase_2_date">Data da fase 2</label><input id="phase_2_date" type="date"></div>
         <div id="phase3Field" class="phase-field hidden"><label for="phase_3_date">Data da fase 3</label><input id="phase_3_date" type="date"></div>
         <div id="phase4Field" class="phase-field hidden"><label for="phase_4_date">Data da fase 4</label><input id="phase_4_date" type="date"></div>
+        <div id="phase5Field" class="phase-field hidden"><label for="phase_5_date">Data da fase 5</label><input id="phase_5_date" type="date"></div>
+        <div id="phase6Field" class="phase-field hidden"><label for="phase_6_date">Data da fase 6</label><input id="phase_6_date" type="date"></div>
+        <div id="phase7Field" class="phase-field hidden"><label for="phase_7_date">Data da fase 7</label><input id="phase_7_date" type="date"></div>
+        <div id="phase8Field" class="phase-field hidden"><label for="phase_8_date">Data da fase 8</label><input id="phase_8_date" type="date"></div>
+        <div id="phase9Field" class="phase-field hidden"><label for="phase_9_date">Data da fase 9</label><input id="phase_9_date" type="date"></div>
+        <div id="phase10Field" class="phase-field hidden"><label for="phase_10_date">Data da fase 10</label><input id="phase_10_date" type="date"></div>
         <div class="full-width"><label for="extra">Observações / informações adicionais</label><textarea id="extra" rows="4"></textarea></div>
 
         <div class="form-actions full-width">
@@ -114,7 +120,7 @@
   </div>
 
   <script src="js/config.js?v=4"></script>
-  <script src="js/painel.js?v=5"></script>
+  <script src="js/painel.js?v=8"></script>
   <script src="js/painel-acesso.js?v=6"></script>
 </body>
 </html>

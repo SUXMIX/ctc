@@ -182,9 +182,9 @@ tbody tr:hover{background:rgba(0,120,90,.2);box-shadow:inset 3px 0 var(--gold-l)
 .tag{display:inline-block;padding:4px 13px;border-radius:999px;background:var(--gold-l);color:var(--night);font-size:.82rem;font-weight:700}
 .modal-close{position:absolute;top:16px;right:16px;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:none;font-size:1.5rem;line-height:1;transition:rotate .4s var(--ease)}
 .modal-close:hover{rotate:90deg}
-.timeline{display:flex;margin-bottom:24px}
+.timeline{display:flex;flex-wrap:wrap;gap:6px 0;margin-bottom:24px}
 .timeline:empty{display:none}
-.step{flex:1;position:relative;padding-top:30px;font-size:.86rem;color:var(--muted)}
+.step{flex:1 1 118px;position:relative;padding-top:30px;font-size:.86rem;color:var(--muted)}
 .step::before{content:"";position:absolute;top:7px;left:0;width:100%;height:1px;background:var(--gold);transform-origin:left;animation:grow .8s var(--ease) both;animation-delay:calc(var(--i)*180ms)}
 .step::after{content:"";position:absolute;top:0;left:0;width:15px;height:15px;border-radius:50%;background:var(--night);border:2px solid var(--gold-l)}
 .step.done::after{background:var(--gold-l)}
@@ -250,7 +250,7 @@ footer{overflow:hidden;border-top:1px solid var(--line);padding:30px clamp(18px,
   .details-grid,.form-grid{grid-template-columns:1fr}
   .modal-card{padding:28px 20px}
   .timeline{flex-direction:column;gap:14px}
-  .step{padding:0 0 0 30px}.step::before{display:none}
+  .step{flex:none;padding:0 0 0 30px}.step::before{display:none}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}}
 

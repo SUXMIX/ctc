@@ -641,6 +641,12 @@ async function handleListOlympiads(
         phase_2_date,
         phase_3_date,
         phase_4_date,
+        phase_5_date,
+        phase_6_date,
+        phase_7_date,
+        phase_8_date,
+        phase_9_date,
+        phase_10_date,
         status,
         extra,
         created_at,
@@ -688,6 +694,12 @@ async function handleGetOlympiad(
         phase_2_date,
         phase_3_date,
         phase_4_date,
+        phase_5_date,
+        phase_6_date,
+        phase_7_date,
+        phase_8_date,
+        phase_9_date,
+        phase_10_date,
         status,
         extra,
         created_at,
@@ -806,6 +818,10 @@ async function handleCreateOlympiad(
   const status =
     body.status || "";
 
+  if (invalidPhaseCount(numberOfPhases)) {
+    return response(request, env, { error: "O número de fases deve ser de 0 a 10." }, 400);
+  }
+
   const extra =
     body.extra || "";
 
@@ -865,6 +881,8 @@ async function handleCreateOlympiad(
         now
       )
       .run();
+
+  await saveExtraPhases(env, result.meta.last_row_id, body, null);
 
   return response(
     request,
@@ -1006,6 +1024,10 @@ async function handleUpdateOlympiad(
     body.extra ??
     existing.extra;
 
+  if (invalidPhaseCount(numberOfPhases)) {
+    return response(request, env, { error: "O número de fases deve ser de 0 a 10." }, 400);
+  }
+
   const updatedAt =
     new Date().toISOString();
 
@@ -1048,6 +1070,8 @@ async function handleUpdateOlympiad(
       id
     )
     .run();
+
+  await saveExtraPhases(env, id, body, existing);
 
   return response(
     request,
@@ -1164,7 +1188,24 @@ const TYPES = {
   zip: "application/zip",
 };
 
+const MAX_PHASES = 10;
 let schemaReady = false;
+
+// Datas das fases 5 a 10; "" apaga e, no PUT, o que não vier fica como está.
+async function saveExtraPhases(env, id, body, existing) {
+  const columns = [], values = [];
+  for (let n = 5; n <= MAX_PHASES; n++) {
+    const key = `phase_${n}_date`;
+    const value = body[key] === undefined ? (existing?.[key] ?? null) : (body[key] || null);
+    columns.push(`${key} = ?`);
+    values.push(value);
+  }
+  await env.DB.prepare(`UPDATE olympiads SET ${columns.join(", ")} WHERE id = ?`).bind(...values, id).run();
+}
+
+function invalidPhaseCount(n) {
+  return n !== null && (!Number.isInteger(n) || n < 0 || n > MAX_PHASES);
+}
 
 // Cria as tabelas novas na primeira requisição (não altera as existentes).
 async function ensureSchema(env) {
@@ -1183,6 +1224,18 @@ async function ensureSchema(env) {
     `CREATE TABLE IF NOT EXISTS login_attempts (
       email TEXT NOT NULL, ip TEXT NOT NULL, created_at INTEGER NOT NULL)`,
   ].map((sql) => env.DB.prepare(sql)));
+
+  // Fases 5 a 10 das olimpíadas (as colunas 1 a 4 já existem)
+  const { results } = await env.DB.prepare("PRAGMA table_info(olympiads)").all();
+  const have = new Set(results.map((column) => column.name));
+  for (let n = 5; n <= MAX_PHASES; n++) {
+    if (have.has(`phase_${n}_date`)) continue;
+    try {
+      await env.DB.prepare(`ALTER TABLE olympiads ADD COLUMN phase_${n}_date TEXT`).run();
+    } catch (error) {
+      if (!/duplicate column/i.test(String(error))) throw error;
+    }
+  }
   schemaReady = true;
 }
 

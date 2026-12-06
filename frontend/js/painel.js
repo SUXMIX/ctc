@@ -155,6 +155,12 @@ function fill(id) {
     "phase_2_date",
     "phase_3_date",
     "phase_4_date",
+    "phase_5_date",
+    "phase_6_date",
+    "phase_7_date",
+    "phase_8_date",
+    "phase_9_date",
+    "phase_10_date",
     "extra"
   ];
 
@@ -174,7 +180,7 @@ function fill(id) {
 function updatePhaseFields() {
   const count = Number(document.getElementById("number_of_phases").value) || 0;
 
-  for (let i = 1; i <= 4; i++) {
+  for (let i = 1; i <= 10; i++) {
     const visible = i <= count;
     document.getElementById(`phase${i}Field`).classList.toggle("hidden", !visible);
     if (!visible) document.getElementById(`phase_${i}_date`).value = "";
@@ -253,6 +259,12 @@ form?.addEventListener("submit", async event => {
     "phase_2_date",
     "phase_3_date",
     "phase_4_date",
+    "phase_5_date",
+    "phase_6_date",
+    "phase_7_date",
+    "phase_8_date",
+    "phase_9_date",
+    "phase_10_date",
     "extra"
   ];
 
