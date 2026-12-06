@@ -107,7 +107,7 @@ function intro() {
   gsap.set(path, { strokeDasharray: 1, strokeDashoffset: 1 });
   gsap.timeline({ onComplete: () => curtain.remove() })
     .to(path, { strokeDashoffset: 0, duration: 1.4, ease: "power2.inOut" })
-    .to("svg", { scale: 7, opacity: 0, duration: .7, ease: "power3.in", transformOrigin: "50% 50%" })
+    .to(".curtain svg", { scale: 7, opacity: 0, duration: .7, ease: "power3.in", transformOrigin: "50% 50%" })
     .to(curtain, { clipPath: "inset(0 0 100% 0)", duration: .7, ease: "expo.inOut" }, "-=.25")
     .add(title, "-=.45");
 }
