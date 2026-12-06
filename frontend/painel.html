@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Painel | CTC</title>
   <link rel="icon" type="image/png" href="assets/favicon.png?v=1">
-  <link rel="stylesheet" href="css/style.css?v=8">
+  <link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
   <header class="site-header">
@@ -46,7 +46,8 @@
       <form id="documentForm" class="form-grid box">
         <div><label for="docCategory">Tipo</label><select id="docCategory"></select></div>
         <div><label for="docTitle">Título</label><input id="docTitle" maxlength="150" required></div>
-        <div class="full-width"><label for="docDescription">Descrição</label><textarea id="docDescription" rows="2" maxlength="600"></textarea></div>
+        <div class="full-width"><label for="docSubtitle">Subtítulo (aparece na aba, ao lado do título)</label><input id="docSubtitle" maxlength="160"></div>
+        <div class="full-width"><label for="docDescription">Descrição detalhada (aparece ao abrir a aba)</label><textarea id="docDescription" rows="4" maxlength="2000"></textarea></div>
         <div><label for="docFile">Arquivo (até 5 MB)</label><input id="docFile" type="file" accept=".pdf,.doc,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.zip"></div>
         <div><label for="docUrl">Ou um link (https://)</label><input id="docUrl" type="url"></div>
         <p class="form-message full-width" id="documentMessage" role="status"></p>
@@ -109,6 +110,8 @@
         <div id="phase8Field" class="phase-field hidden"><label for="phase_8_date">Data da fase 8</label><input id="phase_8_date" type="date"></div>
         <div id="phase9Field" class="phase-field hidden"><label for="phase_9_date">Data da fase 9</label><input id="phase_9_date" type="date"></div>
         <div id="phase10Field" class="phase-field hidden"><label for="phase_10_date">Data da fase 10</label><input id="phase_10_date" type="date"></div>
+        <div><label for="official_url">Link da olimpíada (site oficial)</label><input id="official_url" type="url" inputmode="url" placeholder="https://" maxlength="500"></div>
+        <div><label for="rules_url">Link do regulamento</label><input id="rules_url" type="url" inputmode="url" placeholder="https://" maxlength="500"></div>
         <div class="full-width"><label for="extra">Observações / informações adicionais</label><textarea id="extra" rows="4"></textarea></div>
 
         <div class="form-actions full-width">
@@ -120,7 +123,7 @@
   </div>
 
   <script src="js/config.js?v=4"></script>
-  <script src="js/painel.js?v=8"></script>
-  <script src="js/painel-acesso.js?v=6"></script>
+  <script src="js/painel.js?v=9"></script>
+  <script src="js/painel-acesso.js?v=9"></script>
 </body>
 </html>

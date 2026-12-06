@@ -135,6 +135,13 @@ function openDetails(id) {
     `)
     .join("");
 
+  const safe = url => (/^https?:\/\/\S+$/i.test(url || "") ? url : "");
+  const links = [["Site da olimpíada", safe(o.official_url)], ["Regulamento", safe(o.rules_url)]]
+    .filter(([, url]) => url)
+    .map(([label, url]) => `<a class="button ${label === "Regulamento" ? "ghost" : "primary"}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`)
+    .join("");
+  document.getElementById("modalLinks").innerHTML = links;
+
   const today = new Date().toLocaleDateString("sv-SE");
   document.getElementById("modalTimeline").innerHTML = Array.from({ length: 10 }, (_, i) => i + 1)
     .filter(n => o[`phase_${n}_date`])
@@ -184,7 +191,6 @@ async function loadOlympiads() {
     loading.classList.add("hidden");
     errorBox.classList.add("hidden");
 
-    renderFilters();
     render(olympiads);
 
   } catch (error) {
@@ -195,33 +201,13 @@ async function loadOlympiads() {
   }
 }
 
-let activeArea = "";
-
 function applyFilters() {
   const term = searchInput.value.toLowerCase().trim();
 
   render(olympiads.filter(o =>
-    (!activeArea || o.area === activeArea) &&
     [o.acronym, o.name, o.area, o.modality, o.status]
       .some(value => String(value ?? "").toLowerCase().includes(term))
   ));
-}
-
-function renderFilters() {
-  const box = document.getElementById("areaFilters");
-  const areas = [...new Set(olympiads.map(o => o.area).filter(Boolean))].sort();
-
-  box.innerHTML = ["", ...areas].map(area =>
-    `<button type="button" class="chip" data-area="${esc(area)}" aria-pressed="${area === activeArea}">${esc(area) || "Todas"}</button>`
-  ).join("");
-
-  box.querySelectorAll(".chip").forEach(chip => {
-    chip.addEventListener("click", () => {
-      activeArea = chip.dataset.area;
-      box.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", String(c === chip)));
-      applyFilters();
-    });
-  });
 }
 
 searchInput?.addEventListener("input", applyFilters);

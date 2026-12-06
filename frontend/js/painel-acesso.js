@@ -73,7 +73,7 @@ $("documentForm").addEventListener("submit", async e => {
   const url = $("docUrl").value.trim();
   if (!file && !url) return say("documentMessage", "Escolha um arquivo ou informe um link.");
   if (file && file.size > 5 * 1024 * 1024) return say("documentMessage", "O arquivo deve ter no máximo 5 MB.");
-  const query = new URLSearchParams({ category: $("docCategory").value, title: $("docTitle").value, description: $("docDescription").value, url, file_name: file?.name || "" });
+  const query = new URLSearchParams({ category: $("docCategory").value, title: $("docTitle").value, subtitle: $("docSubtitle").value, description: $("docDescription").value, url, file_name: file?.name || "" });
   const button = e.target.querySelector("[type=submit]");
   button.disabled = true;
   say("documentMessage", "Enviando...", true);

@@ -647,6 +647,8 @@ async function handleListOlympiads(
         phase_8_date,
         phase_9_date,
         phase_10_date,
+        official_url,
+        rules_url,
         status,
         extra,
         created_at,
@@ -700,6 +702,8 @@ async function handleGetOlympiad(
         phase_8_date,
         phase_9_date,
         phase_10_date,
+        official_url,
+        rules_url,
         status,
         extra,
         created_at,
@@ -820,6 +824,10 @@ async function handleCreateOlympiad(
 
   if (invalidPhaseCount(numberOfPhases)) {
     return response(request, env, { error: "O número de fases deve ser de 0 a 10." }, 400);
+  }
+
+  if (invalidLinks(body)) {
+    return response(request, env, { error: "Os links devem começar com http:// ou https://" }, 400);
   }
 
   const extra =
@@ -1028,6 +1036,10 @@ async function handleUpdateOlympiad(
     return response(request, env, { error: "O número de fases deve ser de 0 a 10." }, 400);
   }
 
+  if (invalidLinks(body)) {
+    return response(request, env, { error: "Os links devem começar com http:// ou https://" }, 400);
+  }
+
   const updatedAt =
     new Date().toISOString();
 
@@ -1200,7 +1212,21 @@ async function saveExtraPhases(env, id, body, existing) {
     columns.push(`${key} = ?`);
     values.push(value);
   }
+  for (const key of LINK_FIELDS) {
+    columns.push(`${key} = ?`);
+    values.push(body[key] === undefined ? (existing?.[key] ?? null) : (String(body[key]).trim() || null));
+  }
   await env.DB.prepare(`UPDATE olympiads SET ${columns.join(", ")} WHERE id = ?`).bind(...values, id).run();
+}
+
+const LINK_FIELDS = ["official_url", "rules_url"];
+
+function invalidLinks(body) {
+  return LINK_FIELDS.some((key) => {
+    const value = body[key];
+    return typeof value === "string" && value.trim() !== "" &&
+      (value.length > 500 || !/^https?:\/\/\S+$/i.test(value.trim()));
+  });
 }
 
 function invalidPhaseCount(n) {
@@ -1232,6 +1258,24 @@ async function ensureSchema(env) {
     if (have.has(`phase_${n}_date`)) continue;
     try {
       await env.DB.prepare(`ALTER TABLE olympiads ADD COLUMN phase_${n}_date TEXT`).run();
+    } catch (error) {
+      if (!/duplicate column/i.test(String(error))) throw error;
+    }
+  }
+
+  const olympiadColumns = new Set(results.map((column) => column.name));
+  const documentColumns = new Set(
+    (await env.DB.prepare("PRAGMA table_info(documents)").all()).results.map((column) => column.name)
+  );
+  const additions = [
+    ["olympiads", "official_url", olympiadColumns],
+    ["olympiads", "rules_url", olympiadColumns],
+    ["documents", "subtitle", documentColumns],
+  ];
+  for (const [table, column, known] of additions) {
+    if (known.has(column)) continue;
+    try {
+      await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`).run();
     } catch (error) {
       if (!/duplicate column/i.test(String(error))) throw error;
     }
@@ -1366,7 +1410,7 @@ async function handleDocuments(request, env, id, wantsFile, tools) {
   const { user, reply, cors } = tools;
   if (request.method === "GET" && !id) {
     const { results } = await env.DB.prepare(
-      `SELECT id, category, title, description, url, file_name, size, created_at FROM documents
+      `SELECT id, category, title, subtitle, description, url, file_name, size, created_at FROM documents
        ORDER BY id DESC`
     ).all();
     return reply({ documents: results });
@@ -1377,7 +1421,8 @@ async function handleDocuments(request, env, id, wantsFile, tools) {
     const query = new URL(request.url).searchParams;
     const category = query.get("category");
     const title = (query.get("title") || "").trim().slice(0, 150);
-    const description = (query.get("description") || "").trim().slice(0, 600);
+    const subtitle = (query.get("subtitle") || "").trim().slice(0, 160);
+    const description = (query.get("description") || "").trim().slice(0, 2000);
     const link = (query.get("url") || "").trim();
     const fileName = (query.get("file_name") || "").replace(/[\\/\u0000-\u001f"]/g, "_").slice(-120);
     if (!CATEGORIES.includes(category)) return reply({ error: "Categoria inválida." }, 400);
@@ -1394,9 +1439,9 @@ async function handleDocuments(request, env, id, wantsFile, tools) {
     if (!bytes.byteLength && !link) return reply({ error: "Envie um arquivo ou informe um link." }, 400);
 
     const result = await env.DB.prepare(
-      `INSERT INTO documents (category, title, description, url, file_name, mime, size, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(category, title, description, link || null, bytes.byteLength ? fileName : null,
+      `INSERT INTO documents (category, title, subtitle, description, url, file_name, mime, size, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(category, title, subtitle, description, link || null, bytes.byteLength ? fileName : null,
       bytes.byteLength ? mime : null, bytes.byteLength, user.id).run();
     const newId = result.meta.last_row_id;
     try {

@@ -161,6 +161,8 @@ function fill(id) {
     "phase_8_date",
     "phase_9_date",
     "phase_10_date",
+    "official_url",
+    "rules_url",
     "extra"
   ];
 
@@ -265,6 +267,8 @@ form?.addEventListener("submit", async event => {
     "phase_8_date",
     "phase_9_date",
     "phase_10_date",
+    "official_url",
+    "rules_url",
     "extra"
   ];
 

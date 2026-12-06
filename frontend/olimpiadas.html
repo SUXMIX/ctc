@@ -8,7 +8,7 @@
   <title>Oportunidades | CTC</title>
   <link rel="icon" type="image/png" href="assets/favicon.png?v=1">
   <link rel="preload" href="assets/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=8">
+  <link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
   <header class="site-header">
@@ -40,8 +40,6 @@
         </div>
         <input id="searchInput" class="search" type="search" placeholder="Buscar por sigla, nome ou área" aria-label="Pesquisar">
       </div>
-
-      <div id="areaFilters" class="chips" aria-label="Filtrar por área"></div>
 
       <div id="loading" class="state">Carregando oportunidades...</div>
       <div id="error" class="state error hidden">Não foi possível carregar os dados.</div>
@@ -78,6 +76,7 @@
       <h2 id="modalTitle">Olimpíada</h2>
       <div id="modalTimeline" class="timeline"></div>
       <div id="modalDetails" class="details-grid"></div>
+      <div id="modalLinks" class="modal-links"></div>
     </div>
   </div>
 
@@ -85,13 +84,13 @@
     <p class="foot-word" aria-hidden="true">CIÊNCIA</p>
     <div class="foot-row">
       <div><strong>Comitê Técnico-Científico</strong><p>IFBA Campus Irecê</p></div>
-      <p>Ciência, tecnologia e oportunidades</p>
+      <div class="foot-note"><p>Ciência, tecnologia e oportunidades</p><p class="made-with">Site feito com IA</p></div>
     </div>
   </footer>
   <script src="assets/vendor/gsap.min.js"></script>
   <script src="assets/vendor/ScrollTrigger.min.js"></script>
   <script src="js/config.js?v=4"></script>
   <script src="js/main.js?v=7"></script>
-  <script src="js/olimpiadas.js?v=8"></script>
+  <script src="js/olimpiadas.js?v=9"></script>
 </body>
 </html>
