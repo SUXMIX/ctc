@@ -2,18 +2,10 @@
 const MEMBER_ROLES = ["Presidente", "Vice-presidente", "Comunicador", "Comunicadora", "Pesquisador", "Pesquisadora", "Media designer", "Secretário", "Secretária", "Redator", "Redatora"];
 let members = [], posts = [], docs = [];
 
-const moveIn = (list, id, step) => {
-  const from = list.findIndex(x => x.id === id), to = from + step;
-  if (from < 0 || to < 0 || to >= list.length) return false;
-  [list[from], list[to]] = [list[to], list[from]];
-  return true;
-};
-const orderButtons = (id, name) => `<button type="button" class="admin-action move" data-move="-1" data-id="${id}" aria-label="Subir ${esc(name)}">▲</button><button type="button" class="admin-action move" data-move="1" data-id="${id}" aria-label="Descer ${esc(name)}">▼</button>`;
-
-async function saveOrderOf(table, list, messageId) {
+async function saveOrderOf(table, ids, messageId) {
   try {
-    await request(`/api/${table}/order`, { method: "PUT", body: JSON.stringify({ ids: list.map(x => x.id) }) });
-    say(messageId, "Ordem salva.", true);
+    await request(`/api/${table}/order`, { method: "PUT", body: JSON.stringify({ ids }) });
+    say(messageId, "Posição salva.", true);
     return true;
   } catch (e) {
     say(messageId, e.message);
@@ -47,7 +39,6 @@ function editMember(m) {
   $("memberName").value = m?.name || "";
   $("memberRole").value = m?.role || MEMBER_ROLES[0];
   $("memberBio").value = m?.bio || "";
-  $("memberCancel").classList.toggle("hidden", !m);
   $("removePhotoLabel").classList.toggle("hidden", !m?.has_photo);
 }
 
@@ -55,10 +46,10 @@ async function loadMembers() {
   try {
     ({ members } = await request("/api/members"));
     $("memberList").innerHTML = members.map(m => `
-      <li>
-        <div class="row-who">${m.has_photo ? `<img class="thumb" alt="" src="${API}/api/members/${m.id}/photo?v=${encodeURIComponent(m.updated_at)}">` : '<span class="thumb empty"></span>'}
+      <li data-id="${m.id}">
+        <div class="row-who">${CTC_HANDLE(m.name)}${m.has_photo ? `<img class="thumb" alt="" src="${API}/api/members/${m.id}/photo?v=${encodeURIComponent(m.updated_at)}">` : '<span class="thumb empty"></span>'}
           <span><strong>${esc(m.name)}</strong><small>${esc(m.role)}</small></span></div>
-        <div>${orderButtons(m.id, m.name)}<button type="button" class="admin-action" data-edit-member="${m.id}">Editar</button><button type="button" class="admin-action delete" data-drop-member="${m.id}">Remover</button></div>
+        <div><button type="button" class="admin-action" data-edit-member="${m.id}">Editar</button><button type="button" class="admin-action delete" data-drop-member="${m.id}">Remover</button></div>
       </li>`).join("") || '<li class="muted">Nenhum integrante cadastrado.</li>';
   } catch (e) {
     say("memberMessage", e.message);
@@ -69,17 +60,13 @@ $("memberList").addEventListener("click", async e => {
   const d = e.target.dataset;
   if (d.editMember) {
     editMember(members.find(m => m.id === Number(d.editMember)));
-    $("memberForm").scrollIntoView({ behavior: "smooth", block: "center" });
+    openForm("memberForm");
   }
   if (d.dropMember && confirm("Remover este integrante?")) {
     try { await request(`/api/members/${d.dropMember}`, { method: "DELETE" }); editMember(); await loadMembers(); } catch (err) { say("memberMessage", err.message); }
   }
-  if (d.move && moveIn(members, Number(d.id), Number(d.move))) {
-    if (await saveOrderOf("members", members, "memberMessage")) await loadMembers();
-  }
 });
 
-$("memberCancel").addEventListener("click", () => editMember());
 
 $("memberForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -94,6 +81,7 @@ $("memberForm").addEventListener("submit", async e => {
     if ($("removePhoto").checked) query.set("remove_photo", "1");
     await request(`/api/members${id ? `/${id}` : ""}?${query}`, { method: id ? "PUT" : "POST", headers: { "Content-Type": "application/octet-stream" }, body });
     editMember();
+    closeForm("memberForm");
     say("memberMessage", "Integrante salvo.", true);
     await loadMembers();
   } catch (error) {
@@ -108,9 +96,9 @@ async function loadInstagram() {
   try {
     ({ posts } = await request("/api/instagram"));
     $("instagramList").innerHTML = posts.map(p => `
-      <li>
-        <div><strong>${p.kind === "reel" ? "Reel" : "Postagem"} ${esc(p.code)}</strong><small><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.url)}</a></small></div>
-        <div>${orderButtons(p.id, p.code)}<button type="button" class="admin-action delete" data-drop-post="${p.id}">Remover</button></div>
+      <li data-id="${p.id}">
+        <div class="row-who">${CTC_HANDLE(p.code)}<span><strong>${p.kind === "reel" ? "Reel" : "Postagem"} ${esc(p.code)}</strong><small><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.url)}</a></small></span></div>
+        <div><button type="button" class="admin-action delete" data-drop-post="${p.id}">Remover</button></div>
       </li>`).join("") || '<li class="muted">Nenhuma postagem adicionada.</li>';
   } catch (e) {
     say("instagramMessage", e.message);
@@ -122,9 +110,6 @@ $("instagramList").addEventListener("click", async e => {
   if (d.dropPost && confirm("Remover esta postagem da página inicial?")) {
     try { await request(`/api/instagram/${d.dropPost}`, { method: "DELETE" }); await loadInstagram(); } catch (err) { say("instagramMessage", err.message); }
   }
-  if (d.move && moveIn(posts, Number(d.id), Number(d.move))) {
-    if (await saveOrderOf("instagram", posts, "instagramMessage")) await loadInstagram();
-  }
 });
 
 $("instagramForm").addEventListener("submit", async e => {
@@ -132,9 +117,19 @@ $("instagramForm").addEventListener("submit", async e => {
   try {
     await request("/api/instagram", { method: "POST", body: JSON.stringify({ url: $("instagramUrl").value }) });
     e.target.reset();
+    closeForm("instagramForm");
     say("instagramMessage", "Postagem adicionada.", true);
     await loadInstagram();
   } catch (error) {
     say("instagramMessage", error.message);
   }
+});
+
+CTC_DRAG($("memberList"), "li", async ids => {
+  members = ids.map(id => members.find(m => m.id === id));
+  if (!(await saveOrderOf("members", ids, "memberMessage"))) loadMembers();
+});
+CTC_DRAG($("instagramList"), "li", async ids => {
+  posts = ids.map(id => posts.find(p => p.id === id));
+  if (!(await saveOrderOf("instagram", ids, "instagramMessage"))) loadInstagram();
 });

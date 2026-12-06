@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Painel | CTC</title>
   <link rel="icon" type="image/png" href="assets/favicon.png?v=1">
-  <link rel="stylesheet" href="css/style.css?v=10">
+  <link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
   <header class="site-header">
@@ -29,25 +29,27 @@
 
     <section class="section admin-view hidden" id="view-olympiads">
       <div class="panel-actions">
-        <h2>Olimpíadas cadastradas</h2>
+        <h2>Olimpíadas</h2>
         <button id="newOlympiadButton" class="button primary">+ Nova olimpíada</button>
       </div>
+      <div class="stats" id="adminStats" aria-label="Resumo"></div>
       <div class="order-bar">
+        <input id="adminSearch" class="search" type="search" placeholder="Buscar olimpíada" autocomplete="off">
         <label class="sort-label">Ordenar por <select id="adminSort" class="sort"></select></label>
         <button type="button" id="saveOrderButton" class="button secondary hidden">Salvar como ordem do site</button>
       </div>
       <div id="adminMessage" class="form-message"></div>
       <div class="table-wrap">
         <table id="adminTable">
-          <thead><tr><th>Sigla</th><th>Nome</th><th>Área</th><th>Status</th><th>Ações</th></tr></thead>
+          <thead><tr><th></th><th>Sigla</th><th>Nome</th><th>Área</th><th>Status</th><th>Ações</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
     </section>
 
     <section class="section admin-view hidden" id="view-documents">
-      <div class="panel-actions"><h2>Documentos</h2></div>
-      <form id="documentForm" class="form-grid box">
+      <div class="panel-actions"><h2>Documentos</h2><button type="button" class="button primary" data-open-form="documentForm">+ Novo documento</button></div>
+      <form id="documentForm" class="form-grid box hidden">
         <div><label for="docCategory">Tipo</label><select id="docCategory"></select></div>
         <div><label for="docTitle">Título</label><input id="docTitle" maxlength="150" required></div>
         <div class="full-width"><label for="docSubtitle">Subtítulo (aparece na aba, ao lado do título)</label><input id="docSubtitle" maxlength="160"></div>
@@ -55,7 +57,7 @@
         <div><label for="docFile">Arquivo (até 5 MB)</label><input id="docFile" type="file" accept=".pdf,.doc,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.zip"></div>
         <div><label for="docUrl">Ou um link (https://)</label><input id="docUrl" type="url"></div>
         <p class="form-message full-width" id="documentMessage" role="status"></p>
-        <div class="form-actions full-width"><button class="button primary" type="submit">Cadastrar material</button></div>
+        <div class="form-actions full-width"><button type="button" class="button secondary" data-close-form>Cancelar</button><button class="button primary" type="submit">Cadastrar material</button></div>
       </form>
       <div class="order-bar">
         <label class="sort-label">Ordenar por <select id="docAdminSort" class="sort"></select></label>
@@ -65,8 +67,8 @@
     </section>
 
     <section class="section admin-view hidden" id="view-members">
-      <div class="panel-actions"><h2>Integrantes</h2></div>
-      <form id="memberForm" class="form-grid box" autocomplete="off">
+      <div class="panel-actions"><h2>Integrantes</h2><button type="button" class="button primary" data-open-form="memberForm">+ Novo integrante</button></div>
+      <form id="memberForm" class="form-grid box hidden" autocomplete="off">
         <input type="hidden" id="memberId">
         <h3 class="full-width" id="memberFormTitle">Novo integrante</h3>
         <div><label for="memberName">Nome</label><input id="memberName" maxlength="120" required></div>
@@ -75,24 +77,24 @@
         <div class="full-width"><label for="memberPhoto">Foto (opcional, é recortada em quadrado)</label><input id="memberPhoto" type="file" accept="image/png,image/jpeg,image/webp"></div>
         <label class="full-width check hidden" id="removePhotoLabel"><input type="checkbox" id="removePhoto"> Remover a foto atual</label>
         <p class="form-message full-width" id="memberMessage" role="status"></p>
-        <div class="form-actions full-width"><button type="button" class="button secondary hidden" id="memberCancel">Cancelar</button><button class="button primary" type="submit">Salvar integrante</button></div>
+        <div class="form-actions full-width"><button type="button" class="button secondary" id="memberCancel" data-close-form>Cancelar</button><button class="button primary" type="submit">Salvar integrante</button></div>
       </form>
       <ul id="memberList" class="rows"></ul>
     </section>
 
     <section class="section admin-view hidden" id="view-instagram">
-      <div class="panel-actions"><h2>Instagram</h2></div>
-      <form id="instagramForm" class="form-grid box" autocomplete="off">
+      <div class="panel-actions"><h2>Instagram</h2><button type="button" class="button primary" data-open-form="instagramForm">+ Adicionar postagem</button></div>
+      <form id="instagramForm" class="form-grid box hidden" autocomplete="off">
         <div class="full-width"><label for="instagramUrl">Link de uma postagem ou reel de @ifba.ctc</label><input id="instagramUrl" type="url" placeholder="https://www.instagram.com/p/..." required></div>
         <p class="form-message full-width" id="instagramMessage" role="status"></p>
-        <div class="form-actions full-width"><button class="button primary" type="submit">Adicionar à página inicial</button></div>
+        <div class="form-actions full-width"><button type="button" class="button secondary" data-close-form>Cancelar</button><button class="button primary" type="submit">Adicionar</button></div>
       </form>
       <ul id="instagramList" class="rows"></ul>
     </section>
 
     <section class="section admin-view hidden" id="view-users">
-      <div class="panel-actions"><h2>Acessos</h2></div>
-      <form id="userForm" class="form-grid box" autocomplete="off">
+      <div class="panel-actions"><h2>Acessos</h2><button type="button" class="button primary" data-open-form="userForm">+ Novo acesso</button></div>
+      <form id="userForm" class="form-grid box hidden" autocomplete="off">
         <input type="hidden" id="userId">
         <h3 class="full-width" id="userFormTitle">Novo acesso</h3>
         <div><label for="userName">Nome</label><input id="userName" required></div>
@@ -106,7 +108,7 @@
           <label><input type="checkbox" name="permission" value="instagram"> Gerenciar postagens do Instagram</label>
         </fieldset>
         <p class="form-message full-width" id="userMessage" role="status"></p>
-        <div class="form-actions full-width"><button type="button" class="button secondary hidden" id="userCancel">Cancelar</button><button class="button primary" type="submit">Salvar acesso</button></div>
+        <div class="form-actions full-width"><button type="button" class="button secondary" id="userCancel" data-close-form>Cancelar</button><button class="button primary" type="submit">Salvar acesso</button></div>
       </form>
       <ul id="userList" class="rows"></ul>
     </section>
@@ -161,8 +163,9 @@
 
   <script src="js/config.js?v=4"></script>
   <script src="js/sorting.js?v=10"></script>
-  <script src="js/painel.js?v=10"></script>
-  <script src="js/painel-acesso.js?v=10"></script>
-  <script src="js/painel-extra.js?v=10"></script>
+  <script src="js/sortable.js?v=12"></script>
+  <script src="js/painel.js?v=12"></script>
+  <script src="js/painel-acesso.js?v=12"></script>
+  <script src="js/painel-extra.js?v=12"></script>
 </body>
 </html>

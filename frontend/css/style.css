@@ -358,3 +358,56 @@ input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--gold)}
   .insta-frame{height:440px}
 }
 @media (max-width:420px){.member-grid{grid-template-columns:1fr}}
+
+/* ---- arrastar para reordenar ---- */
+.drag{flex:none;width:34px;height:40px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:var(--muted);font:700 1.1rem/1 "DM Sans";letter-spacing:-.18em;cursor:grab;touch-action:none;user-select:none}
+.drag:hover,.drag:focus-visible{background:rgba(242,199,92,.12);color:var(--gold-l)}
+.dragging{background:rgba(242,199,92,.1)!important;box-shadow:0 0 0 1px var(--gold),0 14px 30px rgba(0,0,0,.45);position:relative;z-index:2}
+.dragging .drag{cursor:grabbing;color:var(--gold-l)}
+.drag-cell{width:44px;padding-right:0!important}
+.rows li{transition:background .2s}
+
+/* ---- painel: resumo, selos, avisos, formulários recolhidos ---- */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.stats div{padding:16px 18px;border:1px solid var(--line);border-radius:18px;background:var(--glass)}
+.stats strong{display:block;font:800 2.2rem/1 "Bricolage";color:var(--gold-l)}
+.stats span{color:var(--muted);font-size:.9rem}
+.order-bar .search{flex:1 1 220px;max-width:340px;margin-right:auto}
+.badge{display:inline-block;padding:4px 12px;border:1px solid var(--line);border-radius:999px;font-size:.85rem;color:var(--muted)}
+.badge.ok{color:#8fe0bd;border-color:rgba(143,224,189,.35);background:rgba(143,224,189,.08)}
+.badge.warn{color:var(--gold-l);border-color:rgba(242,199,92,.35);background:rgba(242,199,92,.08)}
+.badge.off{opacity:.65}
+.admin-view .form-message{display:none}
+.box.hidden{display:none}
+.toast{position:fixed;left:50%;bottom:24px;z-index:200;max-width:min(92vw,520px);padding:14px 22px;border:1px solid var(--line);border-radius:999px;background:#06261c;color:var(--text);box-shadow:0 18px 40px rgba(0,0,0,.5);transform:translate(-50%,30px);opacity:0;pointer-events:none;transition:.35s var(--ease)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.ok{border-color:rgba(143,224,189,.5)}
+.toast.bad{border-color:rgba(255,141,130,.6);color:var(--danger)}
+.rows li{border-radius:14px}
+.rows li:hover{background:rgba(255,255,255,.025)}
+
+@media (max-width:860px){
+  .stats{grid-template-columns:repeat(3,1fr);gap:8px}
+  .stats div{padding:12px}.stats strong{font-size:1.7rem}.stats span{font-size:.78rem;line-height:1.2;display:block}
+  .order-bar .search{flex:none;width:100%;max-width:none;margin:0}
+  .toast{bottom:16px;border-radius:22px;width:calc(100vw - 32px);text-align:center}
+  /* tabela de olimpíadas vira lista de cartões */
+  #adminTable{min-width:0}
+  #adminTable thead{display:none}
+  #adminTable,#adminTable tbody{display:block}
+  #adminTable tbody tr{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"drag acr badge" "drag name name" "drag area area" "act act act";gap:2px 10px;align-items:center;padding:14px 12px;border-bottom:1px solid var(--line)}
+  #adminTable tbody tr:last-child{border:0}
+  #adminTable td{padding:0;border:0}
+  #adminTable .drag-cell{grid-area:drag;width:auto}
+  #adminTable .c-acr{grid-area:acr}
+  #adminTable .c-name{grid-area:name;color:var(--muted);font-size:.92rem}
+  #adminTable td[data-label="Área"]{grid-area:area;color:var(--muted);font-size:.85rem}
+  #adminTable td[data-label="Status"]{grid-area:badge;justify-self:end}
+  #adminTable .c-act{grid-area:act;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  #adminTable .c-act .admin-action{margin:0;padding:11px;text-align:center}
+  #adminTable tbody tr td[colspan]{grid-column:1/-1;grid-area:auto;text-align:center;padding:20px}
+  .box{padding:18px}
+  .rows li{align-items:flex-start}
+  .row-who{width:100%}
+  .group-title{margin-top:24px}
+}

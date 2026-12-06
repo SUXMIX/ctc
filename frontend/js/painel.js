@@ -88,38 +88,55 @@ async function load() {
   }
 }
 
+const today = () => new Date().toLocaleDateString("sv-SE");
+const BADGE = { "Inscrito": "ok", "Em análise": "warn", "Não inscrito": "", "Encerrado": "off" };
+let query = "";
+
+function renderStats() {
+  const t = today();
+  const week = new Date(Date.now() + 7 * 864e5).toLocaleDateString("sv-SE");
+  const open = data.filter(o => o.status !== "Encerrado" && o.registration_deadline >= t && (!o.registration_start || o.registration_start <= t));
+  const soon = open.filter(o => o.registration_deadline <= week);
+  const cards = [[data.length, "cadastradas"], [open.length, "com inscrições abertas"], [soon.length, "encerram em 7 dias"]];
+  document.getElementById("adminStats").innerHTML = cards.map(([n, l]) => `<div><strong>${n}</strong><span>${l}</span></div>`).join("");
+}
+
 function renderTable() {
-  if (!data.length) {
+  renderStats();
+  const normal = v => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const shown = query ? data.filter(o => normal(`${o.acronym} ${o.name} ${o.area}`).includes(normal(query))) : data;
+  tbody.closest(".table-wrap").classList.toggle("filtering", Boolean(query));
+  if (!shown.length) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="5" style="text-align:center;">
-          Nenhuma olimpíada cadastrada.
+        <td colspan="6" style="text-align:center;">
+          ${query ? "Nada encontrado para essa busca." : "Nenhuma olimpíada cadastrada."}
         </td>
       </tr>
     `;
     return;
   }
 
-  tbody.innerHTML = data.map(o => `
-    <tr>
-      <td>
+  tbody.innerHTML = shown.map(o => `
+    <tr data-id="${o.id}">
+      <td class="drag-cell">${allowed("olympiads") && !query ? CTC_HANDLE(o.acronym) : ""}</td>
+      <td class="c-acr">
         <strong>${esc(o.acronym)}</strong>
       </td>
 
-      <td>
+      <td class="c-name">
         ${esc(o.name)}
       </td>
 
-      <td>
+      <td data-label="Área">
         ${esc(o.area) || "—"}
       </td>
 
-      <td>
-        ${esc(o.status) || "—"}
+      <td data-label="Status">
+        ${o.status ? `<span class="badge ${BADGE[o.status] || ""}">${esc(o.status)}</span>` : "—"}
       </td>
 
-      <td>
-        ${allowed("olympiads") ? `<button class="admin-action move" data-move="-1" data-id="${o.id}" aria-label="Subir ${esc(o.acronym)}">▲</button><button class="admin-action move" data-move="1" data-id="${o.id}" aria-label="Descer ${esc(o.acronym)}">▼</button>` : ""}
+      <td class="c-act">
         ${allowed("olympiads") ? `<button class="admin-action" data-edit="${o.id}">Editar</button>` : ""}
 
         ${allowed("olympiads_delete") ? `<button class="admin-action delete" data-delete="${o.id}">Excluir</button>` : ""}
@@ -131,10 +148,6 @@ function renderTable() {
     button.addEventListener("click", () => {
       openEditor(Number(button.dataset.edit));
     });
-  });
-
-  tbody.querySelectorAll("[data-move]").forEach(button => {
-    button.addEventListener("click", () => moveOlympiad(Number(button.dataset.id), Number(button.dataset.move)));
   });
 
   tbody.querySelectorAll("[data-delete]").forEach(button => {
@@ -347,24 +360,26 @@ adminSort.addEventListener("change", () => {
   orderChanged();
 });
 
-function moveOlympiad(id, step) {
-  const from = data.findIndex(o => o.id === id);
-  const to = from + step;
-  if (from < 0 || to < 0 || to >= data.length) return;
-  [data[from], data[to]] = [data[to], data[from]];
-  renderTable();
-  orderChanged();
-}
-
-saveOrder.addEventListener("click", async () => {
+async function saveOlympiadOrder(ids) {
+  data = ids.map(id => data.find(o => o.id === id));
   try {
-    await request("/api/olympiads/order", { method: "PUT", body: JSON.stringify({ ids: data.map(o => o.id) }) });
+    await request("/api/olympiads/order", { method: "PUT", body: JSON.stringify({ ids }) });
     adminSort.value = "manual";
     saveOrder.classList.add("hidden");
-    message.textContent = "Ordem salva. O site já mostra as olimpíadas nessa sequência.";
+    message.textContent = "Posição salva. O site já mostra a nova ordem.";
     message.classList.add("ok");
   } catch (e) {
     message.textContent = e.message;
     message.classList.remove("ok");
+    load();
   }
+}
+
+CTC_DRAG(tbody, "tr", saveOlympiadOrder);
+
+document.getElementById("adminSearch").addEventListener("input", event => {
+  query = event.target.value.trim();
+  renderTable();
 });
+
+saveOrder.addEventListener("click", () => saveOlympiadOrder(data.map(o => o.id)));

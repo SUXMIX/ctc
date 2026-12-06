@@ -30,6 +30,29 @@ function setupAccess(user) {
   show("olympiads");
 }
 
+/* Formulários ficam recolhidos: abrem em "+ Novo..." ou "Editar" e fecham ao salvar. */
+const FORMS = ["documentForm", "memberForm", "instagramForm", "userForm"];
+const openForm = (id, scroll = true) => {
+  FORMS.forEach(f => $(f).classList.toggle("hidden", f !== id));
+  if (scroll) $(id).scrollIntoView({ behavior: "smooth", block: "start" });
+  $(id).querySelector("input:not([type=hidden]):not([disabled]),select")?.focus({ preventScroll: true });
+};
+const closeForm = id => $(id).classList.add("hidden");
+document.addEventListener("click", e => {
+  const open = e.target.closest("[data-open-form]");
+  if (open) {
+    const id = open.dataset.openForm;
+    if (id === "userForm") editUser();
+    if (id === "memberForm") editMember();
+    openForm(id);
+  }
+  if (e.target.closest("[data-close-form]")) {
+    const form = e.target.closest("form");
+    form.reset();
+    closeForm(form.id);
+  }
+});
+
 function say(id, text, ok = false) {
   $(id).textContent = text;
   $(id).classList.toggle("ok", ok);
@@ -49,17 +72,22 @@ function renderDocuments() {
   $("documentList").innerHTML = Object.entries(CATEGORY).map(([key, label]) => {
     const own = docs.filter(d => d.category === key);
     if (!own.length) return "";
-    return `<h3 class="group-title">${label}</h3><ul class="rows">${own.map(d => `
-      <li>
-        <div><strong>${esc(d.title)}</strong><small>${esc(d.subtitle || "")}</small></div>
+    return `<h3 class="group-title">${label}</h3><ul class="rows" data-category="${key}">${own.map(d => `
+      <li data-id="${d.id}">
+        <div class="row-who">${editable(d) ? CTC_HANDLE(d.title) : ""}<span><strong>${esc(d.title)}</strong><small>${esc(d.subtitle || "")}</small></span></div>
         <div>
-          ${editable(d) ? orderButtons(d.id, d.title) : ""}
           ${d.file_name ? `<button type="button" class="admin-action" data-download="${d.id}" data-name="${esc(d.file_name)}">Baixar</button>` : ""}
           ${d.url?.startsWith("https://") ? `<a class="admin-action" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">Abrir link</a>` : ""}
           ${editable(d) ? `<button type="button" class="admin-action delete" data-remove="${d.id}">Excluir</button>` : ""}
         </div>
       </li>`).join("")}</ul>`;
   }).join("") || '<ul class="rows"><li class="muted">Nenhum documento cadastrado.</li></ul>';
+  document.querySelectorAll("#documentList ul[data-category]").forEach(list => CTC_DRAG(list, "li", ids => {
+    const key = list.dataset.category;
+    const queue = ids.map(id => docs.find(d => d.id === id));
+    docs = docs.map(d => (d.category === key ? queue.shift() : d));
+    saveDocs();
+  }));
 }
 
 async function loadDocuments() {
@@ -80,25 +108,15 @@ docSort.addEventListener("change", () => {
   markDocs(true);
 });
 
-saveDocOrder.addEventListener("click", async () => {
-  const ids = docs.filter(d => d.category !== "estudo" || viewer.role === "admin");
+async function saveDocs() {
+  const ids = docs.filter(d => d.category !== "estudo" || viewer.role === "admin").map(d => d.id);
   if (await saveOrderOf("documents", ids, "documentMessage")) await loadDocuments();
-});
+}
+saveDocOrder.addEventListener("click", saveDocs);
 
 $("documentList").addEventListener("click", async e => {
-  const { download, remove, name, move, id } = e.target.dataset;
+  const { download, remove, name } = e.target.dataset;
   try {
-    if (move) {
-      const item = docs.find(d => d.id === Number(id));
-      const group = docs.filter(d => d.category === item.category);
-      const target = group[group.indexOf(item) + Number(move)];
-      if (target) {
-        const a = docs.indexOf(item), b = docs.indexOf(target);
-        [docs[a], docs[b]] = [docs[b], docs[a]];
-        renderDocuments();
-        markDocs(true);
-      }
-    }
     if (download) {
       const response = await fetch(`${API}/api/documents/${download}/file`, { credentials: "include" });
       if (!response.ok) throw new Error("Não foi possível baixar o arquivo.");
@@ -128,7 +146,8 @@ $("documentForm").addEventListener("submit", async e => {
   try {
     await request(`/api/documents?${query}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file || undefined });
     e.target.reset();
-    say("documentMessage", "Material cadastrado.", true);
+    closeForm("documentForm");
+    say("documentMessage", "Documento cadastrado.", true);
     await loadDocuments();
   } catch (error) {
     say("documentMessage", error.message);
@@ -146,7 +165,6 @@ function editUser(user) {
   $("userName").disabled = $("userEmail").disabled = Boolean(user);
   $("userPassword").required = !user;
   $("userPasswordLabel").textContent = user ? "Nova senha (deixe vazio para manter)" : "Senha (mínimo de 12 caracteres)";
-  $("userCancel").classList.toggle("hidden", !user);
   document.querySelectorAll('[name="permission"]').forEach(box => { box.checked = Boolean(user?.permissions.includes(box.value)); });
 }
 
@@ -168,7 +186,7 @@ $("userList").addEventListener("click", async e => {
   const { user, drop } = e.target.dataset;
   if (user) {
     editUser(users.find(u => u.id === Number(user)));
-    $("userForm").scrollIntoView({ behavior: "smooth", block: "center" });
+    openForm("userForm");
   }
   if (drop && confirm("Remover este acesso?")) {
     try {
@@ -181,7 +199,6 @@ $("userList").addEventListener("click", async e => {
   }
 });
 
-$("userCancel").addEventListener("click", () => editUser());
 
 $("userForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -193,6 +210,7 @@ $("userForm").addEventListener("submit", async e => {
   try {
     await request(id ? `/api/users/${id}` : "/api/users", { method: id ? "PUT" : "POST", body: JSON.stringify(body) });
     editUser();
+    closeForm("userForm");
     say("userMessage", id ? "Acesso atualizado." : "Acesso criado.", true);
     await loadUsers();
   } catch (error) {
