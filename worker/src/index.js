@@ -5,8 +5,16 @@ const SESSION_COOKIE_NAME = "ctc_session";
 // CONFIGURAÇÕES
 // ============================================================
 
-function getFrontendOrigin(env) {
-  return env.FRONTEND_ORIGIN || "https://suxmix.github.io";
+// FRONTEND_ORIGIN aceita várias origens separadas por vírgula.
+function getFrontendOrigins(env) {
+  return (env.FRONTEND_ORIGIN || "https://suxmix.github.io")
+    .split(",")
+    .map(item => item.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+}
+
+function isAllowedOrigin(origin, env) {
+  return Boolean(origin) && getFrontendOrigins(env).includes(origin);
 }
 
 // ============================================================
@@ -15,7 +23,6 @@ function getFrontendOrigin(env) {
 
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
-  const allowedOrigin = getFrontendOrigin(env);
 
   const headers = {
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
@@ -24,7 +31,7 @@ function corsHeaders(request, env) {
     "Vary": "Origin",
   };
 
-  if (origin === allowedOrigin) {
+  if (isAllowedOrigin(origin, env)) {
     headers["Access-Control-Allow-Origin"] = origin;
   }
 
@@ -1774,7 +1781,7 @@ export default {
       // Bloqueia alterações vindas de outros sites (CSRF).
       if (
         request.method !== "GET" &&
-        request.headers.get("Origin") !== getFrontendOrigin(env)
+        !isAllowedOrigin(request.headers.get("Origin"), env)
       ) {
         return response(request, env, { error: "Origem não permitida." }, 403);
       }

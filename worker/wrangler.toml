@@ -8,5 +8,5 @@ database_name = "ctc"
 database_id = "66ed7305-f0d4-470d-8e1c-c35914facfdf"
 
 [vars]
-FRONTEND_ORIGIN = "https://suxmix.github.io"
+FRONTEND_ORIGIN = "https://suxmix.github.io,https://ctcifbairece.com.br,https://www.ctcifbairece.com.br"
 SESSION_DAYS = "7"
