@@ -32,7 +32,7 @@ togglePass?.addEventListener("click", () => {
 if (apiReady) {
   fetch(`${API_URL_LOGIN}/api/me`, { credentials: "include" })
     .then(r => r.json())
-    .then(d => { if (d.authenticated) window.location.replace("painel.html"); })
+    .then(d => { if (d.authenticated) window.location.replace("painel"); })
     .catch(() => {});
 }
 
@@ -69,7 +69,7 @@ loginForm?.addEventListener("submit", async (event) => {
 
     loginMessage.style.color = "var(--g800)";
     loginMessage.textContent = "Acesso liberado! Redirecionando...";
-    window.location.href = "painel.html";
+    window.location.href = "painel";
   } catch (error) {
     setLoading(false);
     loginMessage.style.color = "";

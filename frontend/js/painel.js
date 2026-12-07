@@ -49,7 +49,7 @@ async function init() {
     const me = await request("/api/me");
 
     if (!me.authenticated) {
-      window.location.href = "login.html";
+      window.location.href = "login";
       return;
     }
 
@@ -259,7 +259,7 @@ document
       method: "POST"
     }).catch(() => {});
 
-    window.location.href = "login.html";
+    window.location.href = "login";
   });
 
 form?.addEventListener("submit", async event => {

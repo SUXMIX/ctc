@@ -7,3 +7,9 @@ window.CTC_CONFIG = {
     ? "https://api.ctcifbairece.com.br"
     : "https://ctc-api.vitorcosta7499.workers.dev"
 };
+
+// Endereços sem ".html": quem abrir um link antigo vê a versão limpa na barra.
+if (/\.html$/.test(location.pathname)) {
+  const clean = location.pathname.replace(/(^|\/)index\.html$/, "$1").replace(/\.html$/, "");
+  history.replaceState(null, "", clean + location.search + location.hash);
+}

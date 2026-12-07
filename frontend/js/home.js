@@ -16,7 +16,7 @@
 
     const list = document.getElementById("deadlineList");
     next.forEach(o => {
-      const link = Object.assign(document.createElement("a"), { href: "olimpiadas.html" });
+      const link = Object.assign(document.createElement("a"), { href: "olimpiadas" });
       [["strong", o.acronym], ["span", o.name], ["em", o.registration_start > today ? `${fmt(o.registration_start)} a ${fmt(o.registration_deadline)}` : "até " + fmt(o.registration_deadline)]]
         .forEach(([tag, text]) => link.append(Object.assign(document.createElement(tag), { textContent: text })));
       list.append(link);
