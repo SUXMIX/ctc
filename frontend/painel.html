@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Painel | CTC</title>
   <link rel="icon" type="image/png" href="assets/favicon.png?v=1">
-  <link rel="stylesheet" href="css/style.css?v=13">
+  <link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
   <header class="site-header">
@@ -50,14 +50,26 @@
     <section class="section admin-view hidden" id="view-documents">
       <div class="panel-actions"><h2>Documentos</h2><button type="button" class="button primary" data-open-form="documentForm">+ Novo documento</button></div>
       <form id="documentForm" class="form-grid box hidden">
+        <input type="hidden" id="docId">
+        <h3 class="full-width" id="docFormTitle">Novo documento</h3>
         <div><label for="docCategory">Tipo</label><select id="docCategory"></select></div>
         <div><label for="docTitle">Título</label><input id="docTitle" maxlength="150" required></div>
-        <div class="full-width"><label for="docSubtitle">Subtítulo (aparece na aba, ao lado do título)</label><input id="docSubtitle" maxlength="160"></div>
-        <div class="full-width"><label for="docDescription">Descrição detalhada (aparece ao abrir a aba)</label><textarea id="docDescription" rows="4" maxlength="2000"></textarea></div>
-        <div><label for="docFile">Arquivo (até 5 MB)</label><input id="docFile" type="file" accept=".pdf,.doc,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.zip"></div>
-        <div><label for="docUrl">Ou um link (https://)</label><input id="docUrl" type="url"></div>
+        <div class="full-width"><label for="docSubtitle">Subtítulo (aparece na lista, abaixo do título)</label><input id="docSubtitle" maxlength="160"></div>
+        <div class="full-width"><label for="docDescription">Descrição detalhada (aparece ao abrir o documento)</label><textarea id="docDescription" rows="4" maxlength="2000"></textarea></div>
+        <div class="full-width">
+          <label for="docFile">Arquivos (até 10, de até 5 MB cada)</label>
+          <ul id="docExisting" class="file-list"></ul>
+          <ul id="docPending" class="file-list"></ul>
+          <input id="docFile" type="file" multiple accept=".pdf,.doc,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.zip">
+          <small class="hint">Pode escolher vários de uma vez ou voltar a escolher para juntar mais.</small>
+        </div>
+        <div class="full-width">
+          <label>Links (até 10)</label>
+          <div id="docLinks" class="link-rows"></div>
+          <button type="button" class="button secondary" id="addLink">+ Adicionar link</button>
+        </div>
         <p class="form-message full-width" id="documentMessage" role="status"></p>
-        <div class="form-actions full-width"><button type="button" class="button secondary" data-close-form>Cancelar</button><button class="button primary" type="submit">Cadastrar material</button></div>
+        <div class="form-actions full-width"><button type="button" class="button secondary" data-close-form>Cancelar</button><button class="button primary" type="submit" id="docSubmit">Salvar documento</button></div>
       </form>
       <div class="order-bar">
         <label class="sort-label">Ordenar por <select id="docAdminSort" class="sort"></select></label>
@@ -163,9 +175,9 @@
 
   <script src="js/config.js?v=6"></script>
   <script src="js/sorting.js?v=10"></script>
-  <script src="js/sortable.js?v=12"></script>
-  <script src="js/painel.js?v=12"></script>
-  <script src="js/painel-acesso.js?v=12"></script>
-  <script src="js/painel-extra.js?v=12"></script>
+  <script src="js/sortable.js?v=13"></script>
+  <script src="js/painel.js?v=13"></script>
+  <script src="js/painel-acesso.js?v=13"></script>
+  <script src="js/painel-extra.js?v=13"></script>
 </body>
 </html>

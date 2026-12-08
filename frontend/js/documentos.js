@@ -1,5 +1,4 @@
-/* Materiais cadastrados no painel, mostrados como abas que abrem dentro de cada grupo.
-   Se a API falhar, ficam os cartões com "Arquivo ainda não cadastrado". */
+/* Documentos: cada material é uma linha que abre numa janela, com visualização dos arquivos e links. */
 (async function () {
   const api = window.CTC_CONFIG?.API_URL;
   if (!api) return;
@@ -9,62 +8,140 @@
     node.append(...children.filter(Boolean));
     return node;
   };
-  const kind = name => ({ pdf: "PDF", doc: "Word", docx: "Word", xlsx: "Planilha", pptx: "Apresentação", png: "Imagem", jpg: "Imagem", jpeg: "Imagem", zip: "Pasta compactada" })[name?.split(".").pop().toLowerCase()] || "Arquivo";
+  const ext = name => (name || "").split(".").pop().toLowerCase();
+  const KIND = { pdf: "PDF", doc: "Word", docx: "Word", xlsx: "Planilha", pptx: "Apresentação", png: "Imagem", jpg: "Imagem", jpeg: "Imagem", zip: "Pasta compactada" };
   const size = bytes => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
   const date = text => (text || "").slice(0, 10).split("-").reverse().join("/");
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const LABEL = { regimento: "Documento administrativo", processo: "Processo seletivo", estudo: "Material de preparação" };
+  const PER_CARD = 6;
 
-  function item(d, group) {
-    const hasFile = Boolean(d.file_name);
-    const hasLink = /^https:\/\//i.test(d.url || "");
-    const subtitle = d.subtitle || (hasFile ? `${kind(d.file_name)}, ${size(d.size)}` : "Link externo");
-    const id = `doc-${d.id}`;
+  const fileUrl = (doc, file, inline) => `${api}/api/documents/${doc.id}/files/${file.id}${inline ? "?inline=1" : ""}`;
+  const normal = text => String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-    const head = el("button", { type: "button", className: "doc-head", id: `${id}-tab` },
-      el("span", {}, el("span", { className: "doc-title", textContent: d.title }), el("span", { className: "doc-sub", textContent: subtitle })),
-      el("span", { className: "doc-icon", ariaHidden: "true" }));
-    head.setAttribute("aria-expanded", "false");
-    head.setAttribute("aria-controls", `${id}-panel`);
-
-    const meta = [hasFile && kind(d.file_name), hasFile && size(d.size), hasLink && !hasFile && "Link externo", date(d.created_at) && `Publicado em ${date(d.created_at)}`].filter(Boolean);
-    const actions = el("div", { className: "doc-actions" });
-    if (hasFile) actions.append(el("a", { className: "button primary", href: `${api}/api/documents/${d.id}/file`, textContent: "Baixar arquivo" }));
-    if (hasLink) actions.append(el("a", { className: "button ghost", href: d.url, target: "_blank", rel: "noopener noreferrer", textContent: "Abrir link" }));
-
-    const inner = el("div", { className: "doc-inner" },
-      d.description ? el("p", { className: "doc-text", textContent: d.description }) : null,
-      el("ul", { className: "doc-meta" }, ...meta.map(text => el("li", { textContent: text }))),
-      actions);
-    const panel = el("div", { className: "doc-body", id: `${id}-panel`, role: "region" }, el("div", {}, inner));
-    panel.setAttribute("aria-labelledby", `${id}-tab`);
-
-    const node = el("div", { className: "doc-item" }, head, panel);
-    head.addEventListener("click", () => {
-      const open = !node.classList.contains("open");
-      group.querySelectorAll(".doc-item.open").forEach(other => {
-        other.classList.remove("open");
-        other.querySelector(".doc-head").setAttribute("aria-expanded", "false");
-      });
-      node.classList.toggle("open", open);
-      head.setAttribute("aria-expanded", String(open));
-      if (open) setTimeout(() => window.ScrollTrigger?.refresh(), 600);
-    });
-    return node;
-  }
-
+  /* ---------- lista ---------- */
   const select = document.getElementById("docSort");
+  const search = document.getElementById("docSearch");
   CTC_SORT.fill(select, "documents");
   let documents = [];
+  const expanded = new Set();
+
+  function row(d) {
+    const counts = [d.files.length && plural(d.files.length, "arquivo", "arquivos"), d.links.length && plural(d.links.length, "link", "links")].filter(Boolean).join(" e ");
+    const button = el("button", { type: "button", className: "doc-head" },
+      el("span", {}, el("span", { className: "doc-title", textContent: d.title }),
+        el("span", { className: "doc-sub", textContent: [d.subtitle, counts].filter(Boolean).join(" · ") })),
+      el("span", { className: "doc-go", ariaHidden: "true", textContent: "↗" }));
+    button.addEventListener("click", () => openDoc(d, button));
+    return el("div", { className: "doc-item" }, button);
+  }
 
   function render() {
+    const q = normal(search.value.trim());
     document.querySelectorAll(".document-card[data-category]").forEach(card => {
-      const own = CTC_SORT.sort(documents.filter(d => d.category === card.dataset.category), select.value);
-      if (!own.length) return;
+      const key = card.dataset.category;
+      let own = documents.filter(d => d.category === key && (!q || normal(`${d.title} ${d.subtitle} ${d.description}`).includes(q)));
+      own = CTC_SORT.sort(own, select.value);
       const list = card.querySelector(".doc-list");
-      list.replaceChildren(...own.map(d => item(d, list)));
+      if (!documents.some(d => d.category === key)) return;
+      if (!own.length) return list.replaceChildren(el("span", { className: "pending", textContent: "Nada encontrado." }));
+      const open = expanded.has(key) || q;
+      const shown = open ? own : own.slice(0, PER_CARD);
+      const nodes = shown.map(row);
+      if (own.length > PER_CARD && !q) {
+        const more = el("button", { type: "button", className: "doc-more", textContent: open ? "Mostrar menos" : `Mostrar mais ${own.length - PER_CARD}` });
+        more.addEventListener("click", () => { expanded.has(key) ? expanded.delete(key) : expanded.add(key); render(); window.ScrollTrigger?.refresh(); });
+        nodes.push(more);
+      }
+      list.replaceChildren(...nodes);
     });
   }
 
   select.addEventListener("change", render);
+  search.addEventListener("input", render);
+
+  /* ---------- janela ---------- */
+  const modal = document.getElementById("docModal");
+  const body = document.getElementById("docModalBody");
+  let opener = null;
+
+  function closeDoc() {
+    modal.classList.add("hidden");
+    body.replaceChildren();
+    document.body.classList.remove("modal-open");
+    opener?.focus();
+  }
+  modal.querySelectorAll("[data-close-modal]").forEach(node => node.addEventListener("click", closeDoc));
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !modal.classList.contains("hidden")) closeDoc(); });
+
+  const previewable = file => ["pdf", "png", "jpg", "jpeg", "doc", "docx", "xlsx", "pptx"].includes(ext(file.name));
+
+  function showFile(doc, file, viewer, rows) {
+    rows.forEach(r => r.classList.toggle("active", Number(r.dataset.file) === file.id));
+    const type = ext(file.name);
+    const direct = fileUrl(doc, file, true);
+    const head = el("div", { className: "viewer-head" },
+      el("strong", { textContent: file.name }),
+      el("span", {},
+        previewable(file) ? el("a", { className: "text-link", href: type === "pdf" || type.startsWith("jp") || type === "png" ? direct : fileUrl(doc, file), target: "_blank", rel: "noopener noreferrer", textContent: "Abrir em tela cheia" }) : null,
+        el("a", { className: "text-link", href: fileUrl(doc, file), textContent: "Baixar" })));
+    let view;
+    if (["png", "jpg", "jpeg"].includes(type)) {
+      view = el("img", { className: "viewer-image", src: direct, alt: file.name });
+    } else if (type === "pdf" && navigator.pdfViewerEnabled !== false) {
+      view = el("iframe", { className: "viewer-frame", src: direct, title: file.name });
+    } else if (["doc", "docx", "xlsx", "pptx"].includes(type)) {
+      view = el("iframe", { className: "viewer-frame", src: `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(fileUrl(doc, file))}`, title: file.name });
+    } else {
+      const why = type === "pdf" ? "Este aparelho não mostra PDF dentro da página." : "Este tipo de arquivo não tem visualização.";
+      view = el("p", { className: "viewer-note", textContent: `${why} Use "Abrir em tela cheia" ou "Baixar".` });
+      if (type === "pdf") head.querySelector("span").prepend(el("a", { className: "text-link", href: direct, target: "_blank", rel: "noopener noreferrer", textContent: "Abrir PDF" }));
+    }
+    const note = ["doc", "docx", "xlsx", "pptx"].includes(type)
+      ? el("p", { className: "viewer-note small", textContent: "Se a visualização não carregar, baixe o arquivo." }) : null;
+    viewer.replaceChildren(...[head, view, note].filter(Boolean));
+  }
+
+  function openDoc(doc, from) {
+    opener = from;
+    const parts = [];
+    parts.push(el("span", { className: "tag", textContent: LABEL[doc.category] || "Documento" }));
+    parts.push(el("h2", { id: "docModalTitle", textContent: doc.title }));
+    if (doc.subtitle) parts.push(el("p", { className: "doc-modal-sub", textContent: doc.subtitle }));
+    if (doc.description) parts.push(el("p", { className: "doc-text", textContent: doc.description }));
+    const published = date(doc.created_at);
+    if (published) parts.push(el("p", { className: "doc-published", textContent: `Publicado em ${published}` }));
+
+    const viewer = el("div", { className: "viewer" });
+    if (doc.files.length) {
+      const rows = doc.files.map(file => {
+        const r = el("div", { className: "file-row" });
+        r.dataset.file = file.id;
+        const pick = el("button", { type: "button", className: "file-pick" },
+          el("span", { className: "file-type", textContent: KIND[ext(file.name)] || "Arquivo" }),
+          el("span", { className: "file-name", textContent: file.name }),
+          el("small", { textContent: size(file.size) }));
+        pick.addEventListener("click", () => showFile(doc, file, viewer, rows));
+        r.append(pick, el("a", { className: "button ghost", href: fileUrl(doc, file), textContent: "Baixar" }));
+        return r;
+      });
+      parts.push(el("h3", { className: "doc-section", textContent: plural(doc.files.length, "arquivo", "arquivos") }), el("div", { className: "file-rows" }, ...rows), viewer);
+      const first = doc.files.find(previewable) || doc.files[0];
+      showFile(doc, first, viewer, rows);
+    }
+    if (doc.links.length) {
+      parts.push(el("h3", { className: "doc-section", textContent: plural(doc.links.length, "link", "links") }),
+        el("div", { className: "modal-links" }, ...doc.links.map((l, i) => {
+          let host = "";
+          try { host = new URL(l.url).hostname.replace(/^www\./, ""); } catch (_) {}
+          return el("a", { className: `button ${i ? "ghost" : "primary"}`, href: l.url, target: "_blank", rel: "noopener noreferrer", textContent: l.label || host || "Abrir link" });
+        })));
+    }
+    body.replaceChildren(...parts);
+    modal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    modal.querySelector(".modal-close").focus();
+  }
 
   try {
     const response = await fetch(`${api}/api/documents`);

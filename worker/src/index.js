@@ -1283,6 +1283,16 @@ async function ensureSchema(env) {
     `CREATE TABLE IF NOT EXISTS document_chunks (
       document_id INTEGER NOT NULL, idx INTEGER NOT NULL, data BLOB NOT NULL,
       PRIMARY KEY (document_id, idx))`,
+    `CREATE TABLE IF NOT EXISTS document_files (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, document_id INTEGER NOT NULL, name TEXT NOT NULL,
+      mime TEXT NOT NULL, size INTEGER NOT NULL, position INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+    `CREATE TABLE IF NOT EXISTS document_file_chunks (
+      file_id INTEGER NOT NULL, idx INTEGER NOT NULL, data BLOB NOT NULL,
+      PRIMARY KEY (file_id, idx))`,
+    `CREATE TABLE IF NOT EXISTS document_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, document_id INTEGER NOT NULL, label TEXT,
+      url TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0)`,
     `CREATE TABLE IF NOT EXISTS login_attempts (
       email TEXT NOT NULL, ip TEXT NOT NULL, created_at INTEGER NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS members (
@@ -1330,6 +1340,20 @@ async function ensureSchema(env) {
       if (!/duplicate column/i.test(String(error))) throw error;
     }
   }
+
+  // Materiais antigos tinham um arquivo e um link na própria linha: passam para as tabelas novas (uma vez só).
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO document_files (document_id, name, mime, size, position)
+      SELECT id, file_name, mime, size, 0 FROM documents WHERE file_name IS NOT NULL`),
+    env.DB.prepare(`INSERT INTO document_file_chunks (file_id, idx, data)
+      SELECT f.id, c.idx, c.data FROM document_chunks c JOIN document_files f ON f.document_id = c.document_id
+      WHERE c.document_id IN (SELECT id FROM documents WHERE file_name IS NOT NULL)`),
+    env.DB.prepare(`DELETE FROM document_chunks WHERE document_id IN (SELECT id FROM documents WHERE file_name IS NOT NULL)`),
+    env.DB.prepare(`INSERT INTO document_links (document_id, label, url, position)
+      SELECT id, 'Abrir link', url, 0 FROM documents WHERE url IS NOT NULL AND url != ''`),
+    env.DB.prepare(`UPDATE documents SET file_name = NULL, mime = NULL, size = NULL, url = NULL
+      WHERE file_name IS NOT NULL OR url IS NOT NULL`),
+  ]);
   schemaReady = true;
 }
 
@@ -1456,78 +1480,169 @@ async function canManage(env, user, category) {
   return can(env, user, "documents");
 }
 
-async function handleDocuments(request, env, id, wantsFile, tools) {
+const MAX_DOC_FILES = 10;
+const MAX_DOC_LINKS = 10;
+
+function cleanLinks(raw) {
+  const list = Array.isArray(raw) ? raw : [];
+  if (list.length > MAX_DOC_LINKS) return { error: `Use no máximo ${MAX_DOC_LINKS} links.` };
+  const links = [];
+  for (const item of list) {
+    const url = String(item?.url || "").trim();
+    if (!url) continue;
+    if (!/^https:\/\//i.test(url) || url.length > 500) return { error: "Cada link deve começar com https://" };
+    links.push({ label: String(item?.label || "").trim().slice(0, 80), url });
+  }
+  return { links };
+}
+
+function replaceLinks(env, docId, links) {
+  return [
+    env.DB.prepare("DELETE FROM document_links WHERE document_id = ?").bind(docId),
+    ...links.map((link, i) =>
+      env.DB.prepare("INSERT INTO document_links (document_id, label, url, position) VALUES (?, ?, ?, ?)")
+        .bind(docId, link.label, link.url, i)),
+  ];
+}
+
+async function streamFile(env, file, cors, inline) {
+  let index = 0;
+  const stream = new ReadableStream({
+    async pull(controller) {
+      const row = await env.DB.prepare("SELECT data FROM document_file_chunks WHERE file_id = ? AND idx = ?")
+        .bind(file.id, index++).first();
+      if (row) controller.enqueue(new Uint8Array(row.data));
+      else controller.close();
+    },
+  });
+  const viewable = ["application/pdf", "image/png", "image/jpeg"].includes(file.mime);
+  const disposition = inline && viewable ? "inline" : "attachment";
+  return new Response(stream, {
+    headers: {
+      ...cors,
+      "Content-Type": file.mime,
+      "Content-Length": String(file.size),
+      "Content-Disposition": `${disposition}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+async function handleDocuments(request, env, id, wantsFile, tools, fileRoute) {
   const { user, reply, cors } = tools;
+
   if (request.method === "GET" && !id) {
     const { results } = await env.DB.prepare(
-      `SELECT id, category, title, subtitle, description, url, file_name, size, created_at FROM documents
+      `SELECT id, category, title, subtitle, description, created_at FROM documents
        ORDER BY position IS NULL, position, id DESC`
     ).all();
-    return reply({ documents: results });
+    const files = (await env.DB.prepare(
+      "SELECT id, document_id, name, size FROM document_files ORDER BY position, id").all()).results;
+    const links = (await env.DB.prepare(
+      "SELECT id, document_id, label, url FROM document_links ORDER BY position, id").all()).results;
+    return reply({
+      documents: results.map((d) => ({
+        ...d,
+        files: files.filter((f) => f.document_id === d.id).map(({ id, name, size }) => ({ id, name, size })),
+        links: links.filter((l) => l.document_id === d.id).map(({ id, label, url }) => ({ id, label, url })),
+      })),
+    });
   }
 
   if (request.method === "POST" && !id) {
     if (!user) return reply({ error: "Faça login para continuar." }, 401);
-    const query = new URL(request.url).searchParams;
-    const category = query.get("category");
-    const title = (query.get("title") || "").trim().slice(0, 150);
-    const subtitle = (query.get("subtitle") || "").trim().slice(0, 160);
-    const description = (query.get("description") || "").trim().slice(0, 2000);
-    const link = (query.get("url") || "").trim();
-    const fileName = (query.get("file_name") || "").replace(/[\\/\u0000-\u001f"]/g, "_").slice(-120);
+    let body;
+    try { body = await request.json(); } catch { return reply({ error: "Dados inválidos." }, 400); }
+    const category = body.category;
+    const title = String(body.title || "").trim().slice(0, 150);
+    const subtitle = String(body.subtitle || "").trim().slice(0, 160);
+    const description = String(body.description || "").trim().slice(0, 2000);
     if (!CATEGORIES.includes(category)) return reply({ error: "Categoria inválida." }, 400);
     if (!(await canManage(env, user, category))) return reply({ error: "Você não tem permissão para este material." }, 403);
     if (!title) return reply({ error: "Informe o título." }, 400);
-    if (link && !/^https:\/\//i.test(link)) return reply({ error: "O link deve começar com https://" }, 400);
-
-    const tooBig = () => reply({ error: "O arquivo deve ter no máximo 5 MB." }, 413);
-    if (Number(request.headers.get("Content-Length")) > MAX_FILE) return tooBig();
-    const bytes = await request.arrayBuffer();
-    if (bytes.byteLength > MAX_FILE) return tooBig();
-    const mime = TYPES[fileName.split(".").pop().toLowerCase()];
-    if (bytes.byteLength && !mime) return reply({ error: "Tipo de arquivo não aceito." }, 400);
-    if (!bytes.byteLength && !link) return reply({ error: "Envie um arquivo ou informe um link." }, 400);
-
+    const checked = cleanLinks(body.links);
+    if (checked.error) return reply({ error: checked.error }, 400);
     const result = await env.DB.prepare(
-      `INSERT INTO documents (category, title, subtitle, description, url, file_name, mime, size, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(category, title, subtitle, description, link || null, bytes.byteLength ? fileName : null,
-      bytes.byteLength ? mime : null, bytes.byteLength, user.id).run();
+      "INSERT INTO documents (category, title, subtitle, description, created_by) VALUES (?, ?, ?, ?, ?)"
+    ).bind(category, title, subtitle, description, user.id).run();
     const newId = result.meta.last_row_id;
-    try {
-      for (let i = 0; i * CHUNK < bytes.byteLength; i++) {
-        await env.DB.prepare("INSERT INTO document_chunks (document_id, idx, data) VALUES (?, ?, ?)")
-          .bind(newId, i, bytes.slice(i * CHUNK, (i + 1) * CHUNK)).run();
-      }
-    } catch (error) {
-      await removeDocument(env, newId);
-      throw error;
-    }
+    if (checked.links.length) await env.DB.batch(replaceLinks(env, newId, checked.links));
     return reply({ ok: true, id: newId }, 201);
   }
 
   const doc = id && (await env.DB.prepare("SELECT * FROM documents WHERE id = ?").bind(id).first());
   if (!doc) return reply({ error: "Material não encontrado." }, 404);
 
-  if (request.method === "GET" && wantsFile && doc.file_name) {
-    let index = 0;
-    const stream = new ReadableStream({
-      async pull(controller) {
-        const row = await env.DB.prepare("SELECT data FROM document_chunks WHERE document_id = ? AND idx = ?")
-          .bind(id, index++).first();
-        if (row) controller.enqueue(new Uint8Array(row.data));
-        else controller.close();
-      },
-    });
-    return new Response(stream, {
-      headers: {
-        ...cors,
-        "Content-Type": doc.mime,
-        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(doc.file_name)}`,
-        "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "no-store",
-      },
-    });
+  // ---- arquivos de um material ----
+  if (fileRoute) {
+    const fileId = fileRoute.fileId;
+    if (request.method === "GET" && fileId) {
+      const file = await env.DB.prepare("SELECT * FROM document_files WHERE id = ? AND document_id = ?").bind(fileId, id).first();
+      if (!file) return reply({ error: "Arquivo não encontrado." }, 404);
+      return streamFile(env, file, cors, new URL(request.url).searchParams.get("inline") === "1");
+    }
+    if (!user) return reply({ error: "Faça login para continuar." }, 401);
+    if (!(await canManage(env, user, doc.category))) return reply({ error: "Você não tem permissão para este material." }, 403);
+
+    if (request.method === "POST" && !fileId) {
+      const fileName = (new URL(request.url).searchParams.get("name") || "").replace(/[\\/\u0000-\u001f"]/g, "_").slice(-120);
+      const mime = TYPES[fileName.split(".").pop().toLowerCase()];
+      if (!mime) return reply({ error: "Tipo de arquivo não aceito." }, 400);
+      const tooBig = () => reply({ error: "Cada arquivo deve ter no máximo 5 MB." }, 413);
+      if (Number(request.headers.get("Content-Length")) > MAX_FILE) return tooBig();
+      const bytes = await request.arrayBuffer();
+      if (bytes.byteLength > MAX_FILE) return tooBig();
+      if (!bytes.byteLength) return reply({ error: "O arquivo está vazio." }, 400);
+      const count = (await env.DB.prepare("SELECT COUNT(*) AS n FROM document_files WHERE document_id = ?").bind(id).first()).n;
+      if (count >= MAX_DOC_FILES) return reply({ error: `Use no máximo ${MAX_DOC_FILES} arquivos por material.` }, 400);
+      const result = await env.DB.prepare(
+        "INSERT INTO document_files (document_id, name, mime, size, position) VALUES (?, ?, ?, ?, ?)"
+      ).bind(id, fileName, mime, bytes.byteLength, count).run();
+      const fid = result.meta.last_row_id;
+      try {
+        for (let i = 0; i * CHUNK < bytes.byteLength; i++) {
+          await env.DB.prepare("INSERT INTO document_file_chunks (file_id, idx, data) VALUES (?, ?, ?)")
+            .bind(fid, i, bytes.slice(i * CHUNK, (i + 1) * CHUNK)).run();
+        }
+      } catch (error) {
+        await removeFile(env, fid);
+        throw error;
+      }
+      return reply({ ok: true, id: fid }, 201);
+    }
+
+    if (request.method === "DELETE" && fileId) {
+      const file = await env.DB.prepare("SELECT id FROM document_files WHERE id = ? AND document_id = ?").bind(fileId, id).first();
+      if (!file) return reply({ error: "Arquivo não encontrado." }, 404);
+      await removeFile(env, fileId);
+      return reply({ ok: true });
+    }
+    return reply({ error: "Rota não encontrada." }, 404);
+  }
+
+  // rota antiga: primeiro arquivo do material
+  if (request.method === "GET" && wantsFile) {
+    const file = await env.DB.prepare("SELECT * FROM document_files WHERE document_id = ? ORDER BY position, id LIMIT 1").bind(id).first();
+    if (!file) return reply({ error: "Arquivo não encontrado." }, 404);
+    return streamFile(env, file, cors, false);
+  }
+
+  if (request.method === "PUT") {
+    if (!user) return reply({ error: "Faça login para continuar." }, 401);
+    if (!(await canManage(env, user, doc.category))) return reply({ error: "Você não tem permissão para editar." }, 403);
+    let body;
+    try { body = await request.json(); } catch { return reply({ error: "Dados inválidos." }, 400); }
+    const title = String(body.title || "").trim().slice(0, 150);
+    if (!title) return reply({ error: "Informe o título." }, 400);
+    const checked = cleanLinks(body.links);
+    if (checked.error) return reply({ error: checked.error }, 400);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE documents SET title = ?, subtitle = ?, description = ? WHERE id = ?")
+        .bind(title, String(body.subtitle || "").trim().slice(0, 160), String(body.description || "").trim().slice(0, 2000), id),
+      ...replaceLinks(env, id, checked.links),
+    ]);
+    return reply({ ok: true });
   }
 
   if (request.method === "DELETE" && !wantsFile) {
@@ -1539,8 +1654,18 @@ async function handleDocuments(request, env, id, wantsFile, tools) {
   return reply({ error: "Rota não encontrada." }, 404);
 }
 
+function removeFile(env, fileId) {
+  return env.DB.batch([
+    env.DB.prepare("DELETE FROM document_file_chunks WHERE file_id = ?").bind(fileId),
+    env.DB.prepare("DELETE FROM document_files WHERE id = ?").bind(fileId),
+  ]);
+}
+
 function removeDocument(env, id) {
   return env.DB.batch([
+    env.DB.prepare("DELETE FROM document_file_chunks WHERE file_id IN (SELECT id FROM document_files WHERE document_id = ?)").bind(id),
+    env.DB.prepare("DELETE FROM document_files WHERE document_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM document_links WHERE document_id = ?").bind(id),
     env.DB.prepare("DELETE FROM document_chunks WHERE document_id = ?").bind(id),
     env.DB.prepare("DELETE FROM documents WHERE id = ?").bind(id),
   ]);
@@ -1792,6 +1917,15 @@ export default {
 
       if (orderRoute && request.method === "PUT") {
         return await handleReorder(request, env, orderRoute[1], await buildTools(request, env));
+      }
+
+      const fileRoute = path.match(/^\/api\/documents\/(\d+)\/files(?:\/(\d+))?$/);
+
+      if (fileRoute) {
+        return await handleDocuments(
+          request, env, Number(fileRoute[1]), false, await buildTools(request, env),
+          { fileId: fileRoute[2] ? Number(fileRoute[2]) : null }
+        );
       }
 
       const resource = path.match(/^\/api\/(users|documents|members|instagram)(?:\/(\d+))?(\/file|\/photo)?$/);

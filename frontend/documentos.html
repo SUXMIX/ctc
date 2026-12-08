@@ -8,7 +8,7 @@
   <title>Documentos | CTC</title>
   <link rel="icon" type="image/png" href="assets/favicon.png?v=1">
   <link rel="preload" href="assets/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=13">
+  <link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
   <header class="site-header">
@@ -35,6 +35,7 @@
 
     <section class="section">
       <div class="doc-toolbar">
+        <input id="docSearch" class="search" type="search" placeholder="Buscar documento" autocomplete="off" aria-label="Buscar documento">
         <label class="sort-label">Ordenar por <select id="docSort" class="sort"></select></label>
       </div>
       <div class="document-grid" id="documentGrid">
@@ -44,6 +45,13 @@
       </div>
     </section>
   </main>
+  <div class="modal hidden" id="docModal" role="dialog" aria-modal="true" aria-labelledby="docModalTitle">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card doc-modal">
+      <button class="modal-close" data-close-modal aria-label="Fechar">×</button>
+      <div id="docModalBody"></div>
+    </div>
+  </div>
   <footer>
     <p class="foot-word" aria-hidden="true">CIÊNCIA</p>
     <div class="foot-row">
@@ -56,6 +64,6 @@
   <script src="js/config.js?v=6"></script>
   <script src="js/main.js?v=7"></script>
   <script src="js/sorting.js?v=10"></script>
-  <script src="js/documentos.js?v=10"></script>
+  <script src="js/documentos.js?v=12"></script>
 </body>
 </html>
