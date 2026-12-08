@@ -79,3 +79,19 @@ window.CTC_HANDLE = name => `<button type="button" class="drag" aria-label="Arra
     }
   }).observe(document.documentElement, { childList: true, characterData: true, subtree: true });
 })();
+
+/* Caixas de texto crescem conforme se digita (sem alça de redimensionar). */
+(function () {
+  const fit = box => {
+    box.style.height = "auto";
+    const max = innerHeight * 0.6;
+    box.style.height = Math.min(box.scrollHeight + 2, max) + "px";
+    box.style.overflowY = box.scrollHeight + 2 > max ? "auto" : "hidden";
+  };
+  const fitAll = () => document.querySelectorAll("textarea").forEach(box => { if (box.offsetParent) fit(box); });
+  document.addEventListener("input", event => { if (event.target.matches("textarea")) fit(event.target); });
+  // valores preenchidos pelo código (editar) ou formulário que acabou de abrir/limpar
+  ["click", "change", "focusin", "reset"].forEach(name => document.addEventListener(name, () => setTimeout(fitAll, 0)));
+  addEventListener("resize", fitAll);
+  new MutationObserver(() => requestAnimationFrame(fitAll)).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
+})();

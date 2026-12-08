@@ -470,3 +470,9 @@ body.modal-open{overflow:hidden}
 .document-card[hidden]{display:none}
 @media (max-width:860px){.doc-search{flex:none;width:100%;max-width:none;margin:0}}
 .viewer[hidden]{display:none}
+
+/* ---- caixas de texto: tamanho fixo na largura, crescem na altura ao digitar ---- */
+textarea{display:block;box-sizing:border-box;width:100%;max-width:100%;min-height:96px;max-height:60svh;resize:none;overflow-y:hidden;line-height:1.5}
+.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.form-grid>*{min-width:0}
+@media (max-width:860px){.form-grid{grid-template-columns:minmax(0,1fr)}}
