@@ -42,7 +42,7 @@ document.addEventListener("click", e => {
   const open = e.target.closest("[data-open-form]");
   if (open) {
     const id = open.dataset.openForm;
-    if (id === "userForm") editUser();
+    if (id === "userForm") { editUser(); loadUsers(); }
     if (id === "documentForm") editDocument();
     if (id === "memberForm") editMember();
     openForm(id);
@@ -258,21 +258,26 @@ function editUser(user) {
   document.querySelectorAll('[name="permission"]').forEach(box => { box.checked = Boolean(user?.permissions.includes(box.value)); });
 }
 
-async function loadUsers() {
+async function loadUsers(attempt = 1) {
+  const list = $("userList");
+  if (!users.length) list.innerHTML = '<li class="muted">Carregando acessos...</li>';
   try {
     ({ users } = await request("/api/users"));
-    $("userList").innerHTML = users.map(u => `
+    list.innerHTML = users.map(u => `
       <li>
         <div><strong>${esc(u.name)}</strong><small>${esc(u.email)}</small>
-          <small>${u.role === "admin" ? "Administrador, acesso total" : u.permissions.map(p => PERMISSION[p]).join(", ") || "apenas consulta"}</small></div>
+          <small>${u.role === "admin" ? "Administrador, acesso total" : (u.permissions || []).map(p => PERMISSION[p] || p).join(", ") || "apenas consulta"}</small></div>
         <div>${u.role === "admin" ? "" : `<button type="button" class="admin-action" data-user="${u.id}">Editar</button><button type="button" class="admin-action delete" data-drop="${u.id}">Remover</button>`}</div>
-      </li>`).join("");
+      </li>`).join("") || '<li class="muted">Nenhum acesso cadastrado.</li>';
   } catch (e) {
+    if (attempt < 3) return setTimeout(() => loadUsers(attempt + 1), 700 * attempt);
+    list.innerHTML = `<li class="muted"><span>Não foi possível carregar os acessos: ${esc(e.message)}</span><button type="button" class="admin-action" data-reload-users>Tentar de novo</button></li>`;
     say("userMessage", e.message);
   }
 }
 
 $("userList").addEventListener("click", async e => {
+  if (e.target.dataset.reloadUsers !== undefined) return loadUsers();
   const { user, drop } = e.target.dataset;
   if (user) {
     editUser(users.find(u => u.id === Number(user)));
