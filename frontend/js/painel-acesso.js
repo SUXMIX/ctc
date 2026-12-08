@@ -246,6 +246,32 @@ $("documentList").addEventListener("click", async e => {
     say("documentMessage", error.message);
   }
 });
+function editUser(user) {
+  $("userForm").reset();
+  $("userId").value = user?.id || "";
+  $("userFormTitle").textContent = user ? `Editar acesso de ${user.name}` : "Novo acesso";
+  $("userName").value = user?.name || "";
+  $("userEmail").value = user?.email || "";
+  $("userName").disabled = $("userEmail").disabled = Boolean(user);
+  $("userPassword").required = !user;
+  $("userPasswordLabel").textContent = user ? "Nova senha (deixe vazio para manter)" : "Senha (mínimo de 12 caracteres)";
+  document.querySelectorAll('[name="permission"]').forEach(box => { box.checked = Boolean(user?.permissions.includes(box.value)); });
+}
+
+async function loadUsers() {
+  try {
+    ({ users } = await request("/api/users"));
+    $("userList").innerHTML = users.map(u => `
+      <li>
+        <div><strong>${esc(u.name)}</strong><small>${esc(u.email)}</small>
+          <small>${u.role === "admin" ? "Administrador, acesso total" : u.permissions.map(p => PERMISSION[p]).join(", ") || "apenas consulta"}</small></div>
+        <div>${u.role === "admin" ? "" : `<button type="button" class="admin-action" data-user="${u.id}">Editar</button><button type="button" class="admin-action delete" data-drop="${u.id}">Remover</button>`}</div>
+      </li>`).join("");
+  } catch (e) {
+    say("userMessage", e.message);
+  }
+}
+
 $("userList").addEventListener("click", async e => {
   const { user, drop } = e.target.dataset;
   if (user) {
