@@ -101,11 +101,14 @@
     } else if (["doc", "docx", "xlsx", "pptx"].includes(type)) {
       view = el("iframe", { className: "viewer-frame", src: `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(fileUrl(doc, file))}`, title: file.name });
     } else {
-      const why = type === "pdf" ? "Este aparelho não mostra PDF dentro da página." : "Este tipo de arquivo não tem visualização.";
-      view = el("p", { className: "viewer-note", textContent: `${why} Use o botão "Abrir arquivo".` });
+      // sem visualização possível (PDF no celular, zip...): só fica o botão da linha do arquivo
+      viewer.hidden = true;
+      viewer.replaceChildren();
+      return;
     }
+    viewer.hidden = false;
     const note = ["doc", "docx", "xlsx", "pptx"].includes(type)
-      ? el("p", { className: "viewer-note small", textContent: "Se a visualização não carregar, use o botão \"Abrir arquivo\"." }) : null;
+      ? el("p", { className: "viewer-note small", textContent: "Se a visualização não carregar, use o botão \"Abrir\" do arquivo." }) : null;
     viewer.replaceChildren(...[head, view, note].filter(Boolean));
   }
 
@@ -129,7 +132,7 @@
           el("span", { className: "file-name", textContent: file.name }),
           el("small", { textContent: size(file.size) }));
         pick.addEventListener("click", () => showFile(doc, file, viewer, rows));
-        r.append(pick, el("a", { className: "button ghost", href: openUrl(doc, file), target: "_blank", rel: "noopener noreferrer", textContent: "Abrir arquivo" }));
+        r.append(pick, el("a", { className: "button ghost", href: openUrl(doc, file), target: "_blank", rel: "noopener noreferrer", textContent: ext(file.name) === "pdf" ? "Abrir PDF" : "Abrir arquivo" }));
         return r;
       });
       parts.push(el("h3", { className: "doc-section", textContent: plural(doc.files.length, "arquivo", "arquivos") }), el("div", { className: "file-rows" }, ...rows), viewer);

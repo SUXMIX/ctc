@@ -469,3 +469,4 @@ body.modal-open{overflow:hidden}
 #docEmpty{margin:0 0 24px;text-align:center}
 .document-card[hidden]{display:none}
 @media (max-width:860px){.doc-search{flex:none;width:100%;max-width:none;margin:0}}
+.viewer[hidden]{display:none}
