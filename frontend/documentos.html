@@ -8,7 +8,7 @@
   <title>Documentos | CTC</title>
   <link rel="icon" type="image/png" href="assets/favicon.png?v=1">
   <link rel="preload" href="assets/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=14">
+  <link rel="stylesheet" href="css/style.css?v=15">
 </head>
 <body>
   <header class="site-header">
@@ -35,9 +35,13 @@
 
     <section class="section">
       <div class="doc-toolbar">
-        <input id="docSearch" class="search" type="search" placeholder="Buscar documento" autocomplete="off" aria-label="Buscar documento">
+        <div class="doc-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="docSearch" type="search" placeholder="Buscar por título ou assunto" autocomplete="off" aria-label="Buscar documento">
+        </div>
         <label class="sort-label">Ordenar por <select id="docSort" class="sort"></select></label>
       </div>
+      <p class="state hidden" id="docEmpty" role="status"></p>
       <div class="document-grid" id="documentGrid">
         <article class="document-card spot reveal" data-category="regimento"><svg class="star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0C53 36 64 47 100 50C64 53 53 64 50 100C47 64 36 53 0 50C36 47 47 36 50 0Z"/></svg><h2 class="display">Documentos administrativos</h2><p>Portarias, regimento e demais documentos que organizam o funcionamento do comitê.</p><div class="doc-list"><span class="pending">Arquivo ainda não cadastrado</span></div></article>
         <article class="document-card spot reveal" data-category="processo"><svg class="star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0C53 36 64 47 100 50C64 53 53 64 50 100C47 64 36 53 0 50C36 47 47 36 50 0Z"/></svg><h2 class="display">Processos seletivos</h2><p>Processos seletivos e oportunidades abertas pelo CTC.</p><div class="doc-list"><span class="pending">Arquivo ainda não cadastrado</span></div></article>
@@ -64,6 +68,6 @@
   <script src="js/config.js?v=6"></script>
   <script src="js/main.js?v=7"></script>
   <script src="js/sorting.js?v=10"></script>
-  <script src="js/documentos.js?v=13"></script>
+  <script src="js/documentos.js?v=14"></script>
 </body>
 </html>

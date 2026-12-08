@@ -38,13 +38,15 @@
 
   function render() {
     const q = normal(search.value.trim());
+    let found = 0;
     document.querySelectorAll(".document-card[data-category]").forEach(card => {
       const key = card.dataset.category;
       let own = documents.filter(d => d.category === key && (!q || normal(`${d.title} ${d.subtitle} ${d.description}`).includes(q)));
       own = CTC_SORT.sort(own, select.value);
       const list = card.querySelector(".doc-list");
-      if (!documents.some(d => d.category === key)) return;
-      if (!own.length) return list.replaceChildren(el("span", { className: "pending", textContent: "Nada encontrado." }));
+      found += own.length;
+      card.hidden = Boolean(q) && !own.length;
+      if (!documents.some(d => d.category === key) || card.hidden) return;
       const open = expanded.has(key) || q;
       const shown = open ? own : own.slice(0, PER_CARD);
       const nodes = shown.map(row);
@@ -55,6 +57,10 @@
       }
       list.replaceChildren(...nodes);
     });
+    const empty = document.getElementById("docEmpty");
+    empty.classList.toggle("hidden", !q || found > 0);
+    empty.textContent = `Nenhum documento encontrado para "${search.value.trim()}".`;
+    window.ScrollTrigger?.refresh();
   }
 
   select.addEventListener("change", render);
