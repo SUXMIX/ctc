@@ -74,17 +74,19 @@
   modal.querySelectorAll("[data-close-modal]").forEach(node => node.addEventListener("click", closeDoc));
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !modal.classList.contains("hidden")) closeDoc(); });
 
+  const openUrl = (doc, file) => {
+    const type = ext(file.name);
+    if (["pdf", "png", "jpg", "jpeg"].includes(type)) return fileUrl(doc, file, true);
+    if (["doc", "docx", "xlsx", "pptx"].includes(type)) return `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(fileUrl(doc, file))}`;
+    return fileUrl(doc, file);
+  };
   const previewable = file => ["pdf", "png", "jpg", "jpeg", "doc", "docx", "xlsx", "pptx"].includes(ext(file.name));
 
   function showFile(doc, file, viewer, rows) {
     rows.forEach(r => r.classList.toggle("active", Number(r.dataset.file) === file.id));
     const type = ext(file.name);
     const direct = fileUrl(doc, file, true);
-    const head = el("div", { className: "viewer-head" },
-      el("strong", { textContent: file.name }),
-      el("span", {},
-        previewable(file) ? el("a", { className: "text-link", href: type === "pdf" || type.startsWith("jp") || type === "png" ? direct : fileUrl(doc, file), target: "_blank", rel: "noopener noreferrer", textContent: "Abrir em tela cheia" }) : null,
-        el("a", { className: "text-link", href: fileUrl(doc, file), textContent: "Baixar" })));
+    const head = el("div", { className: "viewer-head" }, el("strong", { textContent: file.name }));
     let view;
     if (["png", "jpg", "jpeg"].includes(type)) {
       view = el("img", { className: "viewer-image", src: direct, alt: file.name });
@@ -94,11 +96,10 @@
       view = el("iframe", { className: "viewer-frame", src: `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(fileUrl(doc, file))}`, title: file.name });
     } else {
       const why = type === "pdf" ? "Este aparelho não mostra PDF dentro da página." : "Este tipo de arquivo não tem visualização.";
-      view = el("p", { className: "viewer-note", textContent: `${why} Use "Abrir em tela cheia" ou "Baixar".` });
-      if (type === "pdf") head.querySelector("span").prepend(el("a", { className: "text-link", href: direct, target: "_blank", rel: "noopener noreferrer", textContent: "Abrir PDF" }));
+      view = el("p", { className: "viewer-note", textContent: `${why} Use o botão "Abrir arquivo".` });
     }
     const note = ["doc", "docx", "xlsx", "pptx"].includes(type)
-      ? el("p", { className: "viewer-note small", textContent: "Se a visualização não carregar, baixe o arquivo." }) : null;
+      ? el("p", { className: "viewer-note small", textContent: "Se a visualização não carregar, use o botão \"Abrir arquivo\"." }) : null;
     viewer.replaceChildren(...[head, view, note].filter(Boolean));
   }
 
@@ -122,7 +123,7 @@
           el("span", { className: "file-name", textContent: file.name }),
           el("small", { textContent: size(file.size) }));
         pick.addEventListener("click", () => showFile(doc, file, viewer, rows));
-        r.append(pick, el("a", { className: "button ghost", href: fileUrl(doc, file), textContent: "Baixar" }));
+        r.append(pick, el("a", { className: "button ghost", href: openUrl(doc, file), target: "_blank", rel: "noopener noreferrer", textContent: "Abrir arquivo" }));
         return r;
       });
       parts.push(el("h3", { className: "doc-section", textContent: plural(doc.files.length, "arquivo", "arquivos") }), el("div", { className: "file-rows" }, ...rows), viewer);
